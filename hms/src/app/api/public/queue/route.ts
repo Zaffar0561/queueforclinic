@@ -16,7 +16,8 @@ import {
 
 const publicBookSchema = z.object({
   slug: z.string().min(1),
-  doctorId: z.string().min(1),
+  // Accepted for older clients and ignored: the server picks the clinic's single doctor.
+  doctorId: z.string().min(1).optional(),
   patientName: z.string().trim().min(2, 'Enter patient full name').max(80),
   patientPhone: z.string().refine(isValidPhone10, 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)'),
   preferredLang: z.string().optional(),
@@ -28,7 +29,6 @@ const publicBookSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const slug = req.nextUrl.searchParams.get('slug') || '';
-    const doctorIdParam = req.nextUrl.searchParams.get('doctorId') || '';
     const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
     const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
 
@@ -62,31 +62,24 @@ export async function GET(req: NextRequest) {
 
     const rawDt = req.nextUrl.searchParams.get('dt') || '';
     const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? rawDt : todayKey(clinic.timezone);
-    // Parallel: doctors and tokens (when doctor known) in one round-trip batch
-    const [doctors, prefetchedTokens] = await Promise.all([
-      db.doctor.findMany({
-        where: { clinicId: clinic.id, isActive: true },
-        select: { id: true, name: true, specialty: true, consultationFee: true, defaultMins: true, doctorState: true, shifts: true },
-        orderBy: { createdAt: 'asc' },
-      }),
-      doctorIdParam
-        ? db.queueToken.findMany({
-            where: { clinicId: clinic.id, doctorId: doctorIdParam, dateKey, shift },
-            orderBy: { tokenNumber: 'asc' },
-            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
-          })
-        : Promise.resolve(null),
-    ]);
-    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
-    const tokens = prefetchedTokens && activeDoctor?.id === doctorIdParam
-      ? prefetchedTokens
-      : activeDoctor
-        ? await db.queueToken.findMany({
-            where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
-            orderBy: { tokenNumber: 'asc' },
-            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
-          })
-        : [];
+
+    // One clinic runs one doctor. That is the product, not a fallback: there is no
+    // doctor picker on the tracking page or in the booking link, so the clinic's
+    // single active doctor is the queue the patient is looking at. A clinic with no
+    // active doctor simply has an empty queue until the clinic adds one.
+    const doctors = await db.doctor.findMany({
+      where: { clinicId: clinic.id, isActive: true },
+      select: { id: true, name: true, specialty: true, consultationFee: true, defaultMins: true, doctorState: true, shifts: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const activeDoctor = doctors[0] ?? null;
+    const tokens = activeDoctor
+      ? await db.queueToken.findMany({
+          where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
+          orderBy: { tokenNumber: 'asc' },
+          select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+        })
+      : [];
 
     const serving = tokens.find((t) => t.status === 'SERVING');
     const waitingCount = tokens.filter((t) => t.status === 'WAITING').length;
@@ -175,9 +168,20 @@ export async function POST(req: NextRequest) {
 
     const paymentRef = parsed.data.paymentRef.trim();
 
+    // One clinic, one doctor: the server decides which doctor the token belongs to
+    // instead of trusting a doctorId from the browser.
+    const doctor = await db.doctor.findFirst({
+      where: { clinicId: clinic.id, isActive: true },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!doctor) {
+      return NextResponse.json({ error: 'This clinic has no active doctor right now. Please call the clinic.' }, { status: 409 });
+    }
+
     const result = await allocateTokenTx({
       clinicId: clinic.id,
-      doctorId: parsed.data.doctorId,
+      doctorId: doctor.id,
       patientName: parsed.data.patientName,
       patientPhone: parsed.data.patientPhone,
       preferredLang: parsed.data.preferredLang ?? 'en',

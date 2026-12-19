@@ -17,13 +17,13 @@ export const PLAN_ENTITLEMENTS: Record<
   },
   PRO: {
     priceMonthlyInr: 4999,
-    maxDoctors: 2,
+    maxDoctors: 1,
     dailyTokenCap: 150,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
   ULTRA: {
     priceMonthlyInr: 8999,
-    maxDoctors: 4,
+    maxDoctors: 1,
     dailyTokenCap: 400,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },

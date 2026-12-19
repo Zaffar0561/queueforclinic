@@ -13,7 +13,10 @@ const simulateSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    if (process.env.PAYMENT_TEST_MODE !== 'true') {
+    // Test payments exist only for local/preview testing. The production deployment
+    // refuses this route whatever PAYMENT_TEST_MODE happens to be set to.
+    const isProductionDeployment = process.env.VERCEL_ENV === 'production';
+    if (process.env.PAYMENT_TEST_MODE !== 'true' || isProductionDeployment) {
       return NextResponse.json({ error: 'Payment test mode is disabled.' }, { status: 404 });
     }
 

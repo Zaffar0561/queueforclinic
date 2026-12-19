@@ -100,6 +100,12 @@ export default function HomePage() {
       {/* Minimal Quiet Footer */}
       <footer className="border-t border-black/[0.06] py-5 text-center text-[12px] text-[var(--color-stone)]">
         QueueForClinic · Modern Clinic Workspace
+        <br />
+        <Link href="/privacy" className="underline">Privacy</Link>
+        {' · '}
+        <Link href="/terms" className="underline">Terms</Link>
+        {' · '}
+        <Link href="/login" className="underline">Staff login</Link>
       </footer>
     </div>
   );

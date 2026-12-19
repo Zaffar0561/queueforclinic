@@ -126,12 +126,20 @@ export function verifyInvoicePublicAccess(invoiceId: string, token: string): boo
 }
 
 export function buildAppBaseUrl(fallbackOrigin?: string): string {
-  const configured = process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL;
-  if (configured && configured.trim()) {
-    return configured.replace(/\/+$/, '');
+  // Order matters. NEXT_PUBLIC_APP_URL is the address patients are given, so it wins.
+  // Next comes the origin of the request that is being served right now, which is always
+  // the host the patient or clinic is actually on. AUTH_URL is Auth.js config only and can
+  // be left pointing at an old deployment, so it must never override a live request origin.
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && !configured.includes('localhost')) {
+    return configured;
   }
-  if (fallbackOrigin) {
-    return fallbackOrigin.replace(/\/+$/, '');
+  if (fallbackOrigin && fallbackOrigin.trim()) {
+    return fallbackOrigin.trim().replace(/\/+$/, '');
+  }
+  const authUrl = (process.env.AUTH_URL || '').trim().replace(/\/+$/, '');
+  if (authUrl) {
+    return authUrl;
   }
   return 'http://localhost:3000';
 }

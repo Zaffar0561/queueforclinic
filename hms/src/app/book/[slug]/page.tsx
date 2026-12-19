@@ -651,6 +651,13 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 </span>
               </div>
 
+              <p className="text-[11.5px] leading-5 text-[var(--color-stone)]">
+                By booking a token you agree that {data?.clinic?.name || 'the clinic'} may use your name and mobile
+                number to send your token and queue updates, and that QueueForClinic handles these details for the
+                clinic. If the patient is under 18, the person booking confirms they are the parent or guardian.{' '}
+                <Link href="/privacy" className="underline">Privacy Policy</Link>
+              </p>
+
               <div className="rounded-xl border border-black/[0.08] bg-[var(--color-paper-warmth)] p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[13px] font-medium text-[var(--color-graphite)]">

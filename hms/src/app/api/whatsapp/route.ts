@@ -5,7 +5,7 @@ import { padToken } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { allocateTokenTx } from '@/lib/queue';
 import { checkSharedRateLimit } from '@/lib/rate-limit';
-import { fmtWait, parseInboundWhatsApp, verifyMetaSignature } from '@/lib/whatsapp';
+import { fmtWait, parseInboundWhatsApp, resolvePublicBaseUrl, verifyMetaSignature } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get('hub.mode');
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     });
     emitClinicEvent(clinic.id, 'queue_updated');
 
-    const trackUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/track/${clinic.slug}?dt=${dateKey}&t=${token.tokenNumber}`;
+    const trackUrl = `${resolvePublicBaseUrl(req.nextUrl.origin)}/track/${clinic.slug}?dt=${dateKey}&t=${token.tokenNumber}`;
     const replyText = [
       `Token ${padToken(token.tokenNumber)} confirmed for ${clinic.name}.`,
       `Estimated wait: ${fmtWait(clinic.doctors[0].defaultMins)}.`,
