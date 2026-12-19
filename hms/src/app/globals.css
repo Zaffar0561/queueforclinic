@@ -2,6 +2,7 @@
 
 @theme {
   --color-notion-blue: #0075de;
+  --primary: #0075de;
   --color-paper-warmth: #f6f5f4;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
@@ -25,6 +26,7 @@
 
 :root {
   --color-notion-blue: #0075de;
+  --primary: #0075de;
   --color-paper-warmth: #f6f5f4;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
@@ -48,6 +50,13 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href],
+select:not(:disabled) {
+  cursor: pointer;
 }
 
 .tabular-nums {

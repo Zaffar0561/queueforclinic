@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Trash2, Users } from 'lucide-react';
+import { MessageCircle, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
@@ -12,9 +13,11 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { isValidPhone10 } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
@@ -25,6 +28,9 @@ interface PatientRow {
   mrn: string;
   name: string;
   phone: string;
+  gender?: string;
+  age?: number | null;
+  createdAt?: string;
   preferredLang: string;
   _count: { queueTokens: number; invoices: number };
 }
@@ -42,6 +48,11 @@ export default function PatientsPage() {
   const [allergies, setAllergies] = useState('');
   const [formError, setFormError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [genderFilter, setGenderFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name' | 'age'>('newest');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<PatientRow | null>(null);
 
   useQueueStream({ queryKey: ['patients'] });
 
@@ -118,6 +129,33 @@ export default function PatientsPage() {
     }
   };
 
+  const filteredPatients = useMemo(() => {
+    const list = [...(data?.patients ?? [])].filter((p) => {
+      if (genderFilter !== 'ALL' && (p.gender || 'OTHER').toUpperCase() !== genderFilter) return false;
+      if (dateFrom && p.createdAt && p.createdAt.slice(0, 10) < dateFrom) return false;
+      if (dateTo && p.createdAt && p.createdAt.slice(0, 10) > dateTo) return false;
+      return true;
+    });
+    list.sort((a, b) => {
+      if (sortBy === 'name') return a.name.localeCompare(b.name);
+      if (sortBy === 'age') return (a.age ?? 0) - (b.age ?? 0);
+      if (sortBy === 'oldest') return (a.createdAt || '').localeCompare(b.createdAt || '');
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+    return list;
+  }, [data?.patients, genderFilter, dateFrom, dateTo, sortBy]);
+
+  const activeFilterCount =
+    (genderFilter !== 'ALL' ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (q.trim() ? 1 : 0);
+
+  const clearFilters = () => {
+    setQ('');
+    setGenderFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
+    setSortBy('newest');
+  };
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -145,6 +183,57 @@ export default function PatientsPage() {
           </div>
         </div>
 
+        <Card surface="white" className="mb-4 p-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="w-full sm:w-40">
+              <Select value={genderFilter} onValueChange={setGenderFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Gender" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Genders</SelectItem>
+                  <SelectItem value="MALE">Male</SelectItem>
+                  <SelectItem value="FEMALE">Female</SelectItem>
+                  <SelectItem value="OTHER">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-full sm:w-44">
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Sort by" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest First</SelectItem>
+                  <SelectItem value="oldest">Oldest First</SelectItem>
+                  <SelectItem value="name">Name (A–Z)</SelectItem>
+                  <SelectItem value="age">Age</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Input
+              type="date"
+              aria-label="Registered from date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-full sm:w-40"
+            />
+            <Input
+              type="date"
+              aria-label="Registered to date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-full sm:w-40"
+            />
+            {activeFilterCount > 0 && (
+              <Button type="button" variant="subtle" size="sm" onClick={clearFilters}>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                Clear filters ({activeFilterCount})
+              </Button>
+            )}
+          </div>
+        </Card>
+
         <Card surface="white">
           {isError ? (
             <div className="flex flex-wrap items-center justify-between gap-3 py-6">
@@ -157,7 +246,7 @@ export default function PatientsPage() {
             </div>
           ) : isLoading ? (
             <TableRowsSkeleton rows={6} cols={4} />
-          ) : (data?.patients ?? []).length === 0 ? (
+          ) : filteredPatients.length === 0 ? (
             <EmptyState
               icon={Users}
               illustration={q ? 'mascot' : 'reception'}
@@ -183,11 +272,14 @@ export default function PatientsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(data?.patients ?? []).map((p) => {
+                {filteredPatients.map((p) => {
                   const isConfirming = confirmDeleteId === p.id;
                   return (
                     <Fragment key={p.id}>
-                      <TableRow>
+                      <TableRow
+                        onClick={() => setSelectedPatient(p)}
+                        className="cursor-pointer transition-colors hover:bg-[#f6f5f4]/70"
+                      >
                         <TableCell className="text-[13px] font-medium text-[#757575] tabular-nums">{p.mrn}</TableCell>
                         <TableCell className="font-medium">{p.name}</TableCell>
                         <TableCell className="tabular-nums">{p.phone}</TableCell>
@@ -276,6 +368,74 @@ export default function PatientsPage() {
                 {savePatient.isPending ? 'Saving…' : 'Save Patient Record'}
               </Button>
             </form>
+          </SheetContent>
+        </Sheet>
+
+        <Sheet open={Boolean(selectedPatient)} onOpenChange={(open) => !open && setSelectedPatient(null)}>
+          <SheetContent>
+            {selectedPatient && (
+              <>
+                <SheetHeader>
+                  <SheetTitle>{selectedPatient.name}</SheetTitle>
+                  <SheetDescription>
+                    {selectedPatient.mrn} · {selectedPatient.phone}
+                    {selectedPatient.age != null ? ` · ${selectedPatient.age} yrs` : ''}
+                    {selectedPatient.gender ? ` · ${selectedPatient.gender}` : ''}
+                  </SheetDescription>
+                </SheetHeader>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="subtle"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/whatsapp/send', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            phone: selectedPatient.phone,
+                            patientName: selectedPatient.name,
+                          }),
+                        });
+                        const d = await res.json();
+                        if (d.status === 'SENT') toast.success('WhatsApp message sent');
+                        else toast.error(d.error || 'WhatsApp send failed');
+                      } catch {
+                        toast.error('Could not send WhatsApp message');
+                      }
+                    }}
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Resend WhatsApp
+                  </Button>
+                  <Link href="/app/billing" className="inline-flex items-center rounded-[8px] border border-black/15 px-3 py-1.5 text-[13px] font-medium hover:bg-[#f6f5f4]">
+                    New Bill
+                  </Link>
+                </div>
+
+                <Tabs defaultValue="demographics" className="mt-5">
+                  <TabsList className="w-full justify-start overflow-x-auto">
+                    <TabsTrigger value="demographics">Demographics</TabsTrigger>
+                    <TabsTrigger value="visits">Visits ({selectedPatient._count.queueTokens})</TabsTrigger>
+                    <TabsTrigger value="bills">Bills ({selectedPatient._count.invoices})</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="demographics" className="space-y-3 text-[14px]">
+                    <div className="rounded-[8px] border border-black/[0.08] p-3.5 space-y-2">
+                      <div className="flex justify-between"><span className="text-[#615d59]">MRN</span><span className="font-medium tabular-nums">{selectedPatient.mrn}</span></div>
+                      <div className="flex justify-between"><span className="text-[#615d59]">Mobile</span><span className="font-medium tabular-nums">{selectedPatient.phone}</span></div>
+                      <div className="flex justify-between"><span className="text-[#615d59]">Language</span><span className="font-medium">{selectedPatient.preferredLang || 'en'}</span></div>
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="visits" className="text-[14px] text-[#615d59]">
+                    Total OPD visits recorded: <span className="font-semibold text-[#111111] tabular-nums">{selectedPatient._count.queueTokens}</span>
+                  </TabsContent>
+                  <TabsContent value="bills" className="text-[14px] text-[#615d59]">
+                    Total invoices generated: <span className="font-semibold text-[#111111] tabular-nums">{selectedPatient._count.invoices}</span>
+                  </TabsContent>
+                </Tabs>
+              </>
+            )}
           </SheetContent>
         </Sheet>
       </div>

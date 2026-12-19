@@ -22,6 +22,7 @@ import {
   Settings,
   Shield,
   Stethoscope,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
@@ -42,6 +43,7 @@ const NAV_LINKS = [
   { href: '/app/billing', label: 'Billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { href: '/app/analytics', label: 'Analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
+  { href: '/app/profile', label: 'My Profile', moduleKey: null, icon: UserCog },
   { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
 

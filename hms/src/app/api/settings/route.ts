@@ -196,6 +196,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.kind === 'PERMISSION') {
+      if (user.role !== 'CLINIC_ADMIN') {
+        return NextResponse.json(
+          { error: 'Only Clinic Admin or Super Admin can modify the role permission matrix' },
+          { status: 403 }
+        );
+      }
       const updated = await db.rolePermission.upsert({
         where: {
           clinicId_role_moduleKey: { clinicId, role: d.role, moduleKey: d.moduleKey },

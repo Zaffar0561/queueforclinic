@@ -39,10 +39,11 @@ export function PhoneInput({
   const [lookingUp, setLookingUp] = useState(false);
   const [matched, setMatched] = useState<LookedUpPatient | null>(null);
 
-  const digits = normalizePhone10(value).slice(0, 10);
+  const digits = value.replace(/\D/g, '').slice(0, 10);
   const isTenDigits = digits.length === 10;
   const isComplete = isTenDigits && isValidPhone10(digits);
   const isInvalidTen = isTenDigits && !isComplete;
+  const isUnderTen = digits.length > 0 && digits.length < 10;
 
   useEffect(() => {
     if (!enableLookup || !isComplete) {
@@ -81,10 +82,10 @@ export function PhoneInput({
           type="tel"
           inputMode="numeric"
           pattern="[0-9]{10}"
-          maxLength={13}
+          maxLength={10}
           autoFocus={autoFocus}
           value={digits}
-          onChange={(e) => onChange(normalizePhone10(e.target.value).slice(0, 10))}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
           placeholder={placeholder}
           aria-label="10-digit mobile number"
           className={cn(

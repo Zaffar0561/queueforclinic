@@ -7,6 +7,7 @@ import { ArrowRight, Building2, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
@@ -20,17 +21,20 @@ export default function LoginPage() {
   const [forgot, setForgot] = useState(false);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (loading) return;
     setError('');
 
-    const cleanEmail = email.trim().toLowerCase();
-    if (!isValidEmail(cleanEmail)) {
+    const formData = new FormData(e.currentTarget);
+    const rawEmail = (email || String(formData.get('email') ?? '')).trim().toLowerCase();
+    const rawPassword = password || String(formData.get('password') ?? '');
+
+    if (!isValidEmail(rawEmail)) {
       setError('Enter a valid hospital staff email address.');
       return;
     }
-    if (password.length < 8) {
+    if (rawPassword.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
     }
@@ -38,14 +42,14 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const res = await signIn('credentials', {
-        email: cleanEmail,
-        password,
+        email: rawEmail,
+        password: rawPassword,
         redirect: false,
       });
 
-      if (res?.error) {
+      if (!res || res.error || !res.ok) {
         setError(
-          res.error === 'Configuration'
+          res?.error === 'Configuration'
             ? 'Server connection error. Ensure database is reachable.'
             : 'Invalid email or password.'
         );
@@ -122,6 +126,7 @@ export default function LoginPage() {
             </label>
             <Input
               id="login-email"
+              name="email"
               type="email"
               autoFocus
               autoComplete="email"
@@ -143,6 +148,7 @@ export default function LoginPage() {
             <div className="relative">
               <Input
                 id="login-password"
+                name="password"
                 type={showPass ? 'text' : 'password'}
                 autoComplete="current-password"
                 required

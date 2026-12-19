@@ -123,6 +123,8 @@ model User {
   email        String   @unique
   passwordHash String
   name         String
+  phone        String   @default("")
+  address      String   @default("")
   role         UserRole
   clinicId     String?
   isActive     Boolean  @default(true)
@@ -178,6 +180,7 @@ model Doctor {
   consultationFee Int      @default(500)
   defaultMins     Int      @default(10)
   shifts          String[] @default(["Morning", "Evening"])
+  weekOffDays     String[] @default([])
   doctorState     String   @default("in")
   doctorStatusNote String?
   isActive        Boolean  @default(true)
@@ -223,8 +226,10 @@ model QueueToken {
   tokenNumber Int
   status      TokenStatus @default(WAITING)
   source      TokenSource @default(DESK)
-  notes       String      @default("")
-  calledAt    DateTime?
+  notes          String      @default("")
+  whatsappStatus String      @default("PENDING")
+  whatsappError  String?
+  calledAt       DateTime?
   doneAt      DateTime?
   createdAt   DateTime    @default(now())
 

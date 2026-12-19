@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 
 /** mode=logged-in: code goes to session user's email. mode=forgot: user types email. */
 export function ChangePasswordForm({ mode, onDone }: { mode: 'logged-in' | 'forgot'; onDone?: () => void }) {
@@ -74,7 +75,7 @@ export function ChangePasswordForm({ mode, onDone }: { mode: 'logged-in' | 'forg
           </div>
           <div className="space-y-1.5">
             <label className="block text-[13px] font-medium">New password (min 8 characters)</label>
-            <Input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" className="h-11 bg-[var(--color-pure-white)]" />
+            <PasswordInput autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" className="h-11 bg-[var(--color-pure-white)]" />
           </div>
           <Button type="button" className="h-11 w-full text-[14px] font-semibold" disabled={busy || code.length !== 6 || newPassword.length < 8} onClick={reset}>
             {busy ? 'Changing…' : 'Change password'}
