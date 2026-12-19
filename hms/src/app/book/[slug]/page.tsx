@@ -18,6 +18,7 @@ import {
   FileText,
   MapPin,
   MessageCircle,
+  SearchX,
   ShieldCheck,
   Smartphone,
   Ticket,
@@ -26,7 +27,6 @@ import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -365,7 +365,14 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-4 py-8 text-center">
         <Card surface="white" className="max-w-md space-y-3 p-8">
-          <ClinicMascot mood="search" size="md" className="mx-auto" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)]">
+            <AnimatedIcon
+              icon={SearchX}
+              motion="pop"
+              className="h-5 w-5 text-[var(--color-notion-blue)]"
+              aria-hidden="true"
+            />
+          </div>
           <h1 className="text-[22px] font-bold text-[var(--color-ink-black)]">Hospital Queue Not Found</h1>
           <p className="text-[14px] text-[var(--color-graphite)]">
             This clinic booking link is invalid or currently unavailable. Please check the QR link or contact the clinic desk.
@@ -470,7 +477,14 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
 
         {data && data.clinic.opdBookingOpen === false && !booked ? (
           <Card surface="white" className="space-y-4 p-8 text-center">
-            <ClinicMascot mood="calm" size="md" className="mx-auto" />
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)]">
+              <AnimatedIcon
+                icon={Clock}
+                motion="pulse"
+                className="h-5 w-5 text-[var(--color-notion-blue)]"
+                aria-hidden="true"
+              />
+            </div>
             <h2 className="text-[20px] font-semibold text-[var(--color-ink-black)]">
               OPD Booking Has Not Started Yet
             </h2>
@@ -482,11 +496,8 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
           <Card surface="white" className="animate-reveal-mask overflow-hidden p-0 text-center">
             {/* Soft Celebration Band */}
             <div className="border-b border-emerald-500/15 bg-emerald-500/[0.06] px-6 py-5">
-              <div className="relative mx-auto inline-block">
-                <ClinicMascot mood="celebrate" size="md" />
-                <span className="absolute -bottom-2 -right-2 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-sm animate-pulse-confirm">
-                  <CheckCircle2 className="h-4 w-4" />
-                </span>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-600 text-white shadow-sm animate-pulse-confirm">
+                <AnimatedIcon icon={CheckCircle2} motion="pop" className="h-6 w-6" aria-hidden="true" />
               </div>
               <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                 {booked.paymentEnabled ? 'Payment Verified · Token Confirmed' : 'Token Confirmed · Pay at Clinic'}
@@ -589,7 +600,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 <span className="tabular-nums">{paymentEnabled ? '50%' : ''}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-paper-warmth)]">
-                <div className={`h-full rounded-full bg-[var(--color-notion-blue)] transition-all duration-300 ${paymentEnabled ? 'w-1/2' : 'w-full'}`} />
+                <div className={`h-full rounded-full bg-[var(--color-notion-blue)] transition-[width] duration-300 ${paymentEnabled ? 'w-1/2' : 'w-full'}`} />
               </div>
             </div>
             <div className="flex rounded-[10px] border border-black/[0.08] bg-[var(--color-paper-warmth)] p-1">
@@ -733,7 +744,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 <span className="tabular-nums">100%</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-paper-warmth)]">
-                <div className="h-full w-full rounded-full bg-emerald-600 transition-all duration-300" />
+                <div className="h-full w-full rounded-full bg-emerald-600 transition-[width] duration-300" />
               </div>
             </div>
             <div className="flex items-center justify-between border-b border-black/[0.06] pb-3">

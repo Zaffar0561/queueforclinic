@@ -35,6 +35,8 @@ import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap }
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
+import { DoctorStatusControl } from '@/components/queue/DoctorStatusControl';
+import { VoicePatientFill } from '@/components/queue/VoicePatientFill';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface QueueResponse {
@@ -58,6 +60,7 @@ interface QueueResponse {
     specialty: string;
     consultationFee: number;
     doctorState: string;
+    doctorStatusNote?: string | null;
   }>;
   tokens: Array<{
     id: string;
@@ -468,31 +471,17 @@ export default function ReceptionDeskPage() {
             </select>
           )}
 
-          {activeDoc && canManageActiveDoc && (
-            <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-              <span className="px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
-              {DOC_STATES.map((st) => (
-                <button
-                  key={st.value}
-                  onClick={() =>
-                    actionMutation.mutate({
-                      action: 'DOCTOR_STATE',
-                      doctorId: activeDoc.id,
-                      doctorState: st.value,
-                    })
-                  }
-                  className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition ${
-                    activeDoc.doctorState === st.value
-                      ? 'bg-[#111111] text-white'
-                      : 'text-[#615d59] hover:bg-[#f6f5f4]'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+
+        {activeDoc && canManageActiveDoc && (
+          <DoctorStatusControl
+            doctorId={activeDoc.id}
+            doctorState={activeDoc.doctorState}
+            doctorStatusNote={activeDoc.doctorStatusNote}
+            pending={actionMutation.isPending}
+            onUpdate={(p) => actionMutation.mutate({ action: 'DOCTOR_STATE', ...p })}
+          />
+        )}
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
@@ -506,6 +495,12 @@ export default function ReceptionDeskPage() {
               </span>
             </div>
             <div className="flex items-center gap-3">
+              <VoicePatientFill
+                onParsed={({ name, phone }) => {
+                  if (name) setPatientName(name);
+                  if (phone) setPatientPhone(phone);
+                }}
+              />
               <button
                 type="button"
                 onClick={() => setShowMoreFields((v) => !v)}

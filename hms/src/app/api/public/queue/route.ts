@@ -68,6 +68,7 @@ export async function GET(req: NextRequest) {
         consultationFee: true,
         defaultMins: true,
         doctorState: true,
+        doctorStatusNote: true,
         shifts: true,
       },
       orderBy: { createdAt: 'asc' },

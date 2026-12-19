@@ -17,6 +17,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   Power,
   Settings,
   Shield,
@@ -26,7 +27,6 @@ import {
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
@@ -198,20 +198,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Sidebar Navigation Links */}
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Sidebar Navigation">
           {isSuperAdmin ? (
-            <Link
-              href="/superadmin"
-              title="Super Admin"
-              className={cn(
-                'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
-                pathname.startsWith('/superadmin')
-                  ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
-                  : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
-                collapsed && 'justify-center px-0'
-              )}
-            >
-              <AnimatedIcon icon={Shield} className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Super Admin</span>}
-            </Link>
+            <>
+              <Link
+                href="/superadmin"
+                title="Hospitals"
+                className={cn(
+                  'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
+                  pathname === '/superadmin'
+                    ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
+                    : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
+                  collapsed && 'justify-center px-0'
+                )}
+              >
+                <AnimatedIcon icon={Shield} className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>Hospitals</span>}
+              </Link>
+              <Link
+                href="/superadmin/new"
+                title="Add Hospital"
+                className={cn(
+                  'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
+                  pathname === '/superadmin/new'
+                    ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
+                    : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
+                  collapsed && 'justify-center px-0'
+                )}
+              >
+                <AnimatedIcon icon={Plus} className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>Add Hospital</span>}
+              </Link>
+            </>
           ) : (
             visibleLinks.map((l) => {
               const active = pathname.startsWith(l.href);
@@ -357,14 +373,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SheetHeader>
             <nav className="flex flex-col gap-1.5">
               {isSuperAdmin ? (
-                <Link
-                  href="/superadmin"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[44px] items-center gap-3 rounded-[8px] bg-[var(--color-sky-tint)] px-3.5 text-[15px] font-medium text-[var(--color-notion-blue)]"
-                >
-                  <Shield className="h-4 w-4" />
-                  Super Admin
-                </Link>
+                <>
+                  <Link
+                    href="/superadmin"
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'flex min-h-[44px] items-center gap-3 rounded-[8px] px-3.5 text-[15px] font-medium',
+                      pathname === '/superadmin'
+                        ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]'
+                        : 'text-black/70 hover:bg-[var(--color-paper-warmth)]'
+                    )}
+                  >
+                    <Shield className="h-4 w-4" />
+                    Hospitals
+                  </Link>
+                  <Link
+                    href="/superadmin/new"
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'flex min-h-[44px] items-center gap-3 rounded-[8px] px-3.5 text-[15px] font-medium',
+                      pathname === '/superadmin/new'
+                        ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]'
+                        : 'text-black/70 hover:bg-[var(--color-paper-warmth)]'
+                    )}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Hospital
+                  </Link>
+                </>
               ) : (
                 visibleLinks.map((l) => {
                   const active = pathname.startsWith(l.href);
@@ -420,7 +456,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <DialogContent className="max-w-sm text-center">
           <DialogHeader className="items-center text-center">
-            <ClinicMascot mood="wave" size="sm" className="mb-1" />
+            <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-sky-tint)]">
+              <AnimatedIcon
+                icon={Activity}
+                motion="pulse"
+                className="h-5 w-5 text-[var(--color-notion-blue)]"
+                aria-hidden="true"
+              />
+            </div>
             <DialogTitle>Start OPD Booking?</DialogTitle>
             <DialogDescription>
               Online QR &amp; WhatsApp patient booking is currently paused for{' '}

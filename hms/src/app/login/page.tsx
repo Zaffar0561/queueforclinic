@@ -3,10 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Building2, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
-import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
@@ -89,7 +88,14 @@ export default function LoginPage() {
       {/* Centered Apple / Frappe Minimal Sign-In */}
       <main className="mx-auto w-full max-w-[380px] py-12">
         <div className="mb-8 text-center">
-          <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+            <AnimatedIcon
+              icon={Building2}
+              motion="hover-scale"
+              className="h-5 w-5 text-[var(--color-notion-blue)]"
+              aria-hidden="true"
+            />
+          </div>
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
             Sign in to QueueForClinic
           </h1>

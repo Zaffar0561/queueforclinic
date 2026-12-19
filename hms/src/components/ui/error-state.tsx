@@ -2,16 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Home, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Home, RefreshCw, SearchX, ShieldAlert } from 'lucide-react';
+import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ClinicMascot, type MascotMood } from '@/components/ui/clinic-mascot';
 
 export interface ErrorStateViewProps {
   code: string;
   title: string;
   description: string;
-  mood?: MascotMood;
+  mood?: 'wave' | 'calm' | 'search' | 'celebrate';
   digest?: string;
   primaryHref?: string;
   primaryLabel?: string;
@@ -26,7 +26,6 @@ export function ErrorStateView({
   code,
   title,
   description,
-  mood = 'calm',
   digest,
   primaryHref = '/',
   primaryLabel = 'Back to Home',
@@ -43,7 +42,14 @@ export function ErrorStateView({
       surface="white"
       className="mx-auto w-full max-w-[460px] p-7 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-9"
     >
-      <ClinicMascot mood={mood} size="md" className="mx-auto mb-4" />
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)]">
+        <AnimatedIcon
+          icon={code === '404' ? SearchX : ShieldAlert}
+          motion="pop"
+          className="h-5 w-5 text-[var(--color-notion-blue)]"
+          aria-hidden="true"
+        />
+      </div>
 
       <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-sky-tint)] px-3 py-1 text-[12px] font-semibold tracking-wide text-[var(--color-notion-blue)] tabular-nums">
         {code !== '404' && <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}

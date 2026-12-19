@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { padToken } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
+import { DoctorStatusControl } from '@/components/queue/DoctorStatusControl';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface DoctorQueueResponse {
@@ -22,7 +23,7 @@ interface DoctorQueueResponse {
   shift: string;
   currentUserId?: string;
   currentUserRole?: string;
-  doctors: Array<{ id: string; userId?: string | null; name: string; specialty: string; doctorState: string }>;
+  doctors: Array<{ id: string; userId?: string | null; name: string; specialty: string; doctorState: string; doctorStatusNote?: string | null }>;
   tokens: Array<{
     id: string;
     tokenNumber: number;
@@ -200,32 +201,18 @@ export default function DoctorOpdConsolePage() {
                 </button>
               ))}
             </div>
-
-            {doctor && canUpdateQueue && (
-              <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-                {DOC_STATES.map((st) => (
-                  <button
-                    key={st.value}
-                    onClick={() =>
-                      actionMutation.mutate({
-                        action: 'DOCTOR_STATE',
-                        doctorId: doctor.id,
-                        doctorState: st.value,
-                      })
-                    }
-                    className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition ${
-                      doctor.doctorState === st.value
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#615d59] hover:bg-[#f6f5f4]'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         </div>
+
+        {doctor && canUpdateQueue && (
+          <DoctorStatusControl
+            doctorId={doctor.id}
+            doctorState={doctor.doctorState}
+            doctorStatusNote={doctor.doctorStatusNote}
+            pending={actionMutation.isPending}
+            onUpdate={(p) => actionMutation.mutate({ action: 'DOCTOR_STATE', ...p })}
+          />
+        )}
 
         {isError ? (
           <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
@@ -285,16 +272,6 @@ export default function DoctorOpdConsolePage() {
                 >
                   <PauseCircle className="h-4 w-4" />
                   Not here? Hold
-                </Button>
-              )}
-              {serving && (
-                <Button
-                  variant="subtle"
-                  disabled={actionMutation.isPending}
-                  onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Done
                 </Button>
               )}
               {doctor && (

@@ -3,14 +3,14 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, ChevronDown, Clock, Phone } from 'lucide-react';
+import { Activity, BellRing, CalendarDays, ChevronDown, Clock, Phone, SearchX } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { padToken } from '@/lib/domain';
 import { useQueueStream } from '@/lib/use-queue-stream';
@@ -67,7 +67,14 @@ export default function PublicTrackPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">
         <Card surface="white" className="max-w-md space-y-3 p-8">
-          <ClinicMascot mood="search" size="md" className="mx-auto" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)]">
+            <AnimatedIcon
+              icon={SearchX}
+              motion="pop"
+              className="h-5 w-5 text-[var(--color-notion-blue)]"
+              aria-hidden="true"
+            />
+          </div>
           <h1 className="text-[22px] font-semibold text-[var(--color-ink-black)]">Queue not available</h1>
           <p className="text-[14px] text-[var(--color-graphite)]">
             Please check the QR link or contact the clinic reception desk.
@@ -211,7 +218,11 @@ export default function PublicTrackPage() {
             }`}
           >
             <div className="flex items-center gap-3">
-              {data.servingToken === myToken && <ClinicMascot mood="celebrate" size="sm" />}
+              {data.servingToken === myToken && (
+                <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 text-emerald-700">
+                  <AnimatedIcon icon={BellRing} motion="pulse" className="h-5 w-5" aria-hidden="true" />
+                </div>
+              )}
               <div>
                 <p className="text-[12px] font-medium text-[var(--color-stone)]">
                   Your Token · {shift} Shift
@@ -243,13 +254,53 @@ export default function PublicTrackPage() {
 
         {/* Privacy-First Queue List (Hick's Law: Waiting Up Front, Completed Collapsed) */}
         <Card surface="white" className="space-y-4 p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-semibold text-[var(--color-ink-black)]">
               Queue Lineup
             </h2>
-            <span className="text-[12px] text-[var(--color-stone)] tabular-nums">
-              {data.dateKey}
-            </span>
+            <div className="flex items-center gap-2">
+              {data.tokens.length > 0 && (
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]">
+                      <AnimatedIcon icon={CalendarDays} className="h-3.5 w-3.5" />
+                      Token Grid
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent className="max-h-[75vh] overflow-y-auto rounded-t-[20px]">
+                    <SheetHeader className="mx-auto max-w-xl text-left">
+                      <SheetTitle className="flex items-center gap-2 text-[17px]">
+                        <AnimatedIcon icon={CalendarDays} className="h-4 w-4 text-[var(--color-notion-blue)]" />
+                        Live Token Board · {shift} Shift
+                      </SheetTitle>
+                    </SheetHeader>
+                    <div className="mx-auto mt-4 grid max-w-xl grid-cols-4 gap-2.5 pb-4 sm:grid-cols-6">
+                      {data.tokens.map((tok) => {
+                        const isGone = tok.s === 'DONE' || tok.s === 'SKIPPED';
+                        const isServing = tok.s === 'SERVING';
+                        return (
+                          <div
+                            key={tok.t}
+                            className={`flex h-12 items-center justify-center rounded-[10px] border text-[14px] font-semibold tabular-nums transition-colors ${
+                              isServing
+                                ? 'border-[var(--color-notion-blue)] bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]'
+                                : isGone
+                                  ? 'border-black/[0.06] bg-[var(--color-paper-warmth)] text-[var(--color-stone)] line-through opacity-40'
+                                  : 'border-black/[0.1] bg-white text-[var(--color-ink-black)]'
+                            }`}
+                          >
+                            #{padToken(tok.t)}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </SheetContent>
+                </Sheet>
+              )}
+              <span className="text-[12px] text-[var(--color-stone)] tabular-nums">
+                {data.dateKey}
+              </span>
+            </div>
           </div>
 
           {data.tokens.length === 0 ? (

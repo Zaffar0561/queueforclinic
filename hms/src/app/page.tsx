@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { Activity, ArrowRight, CalendarCheck, Stethoscope, Users } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -69,27 +69,35 @@ export default function HomePage() {
             className="animate-reveal-mask lg:col-span-6"
             style={{ animationDelay: '90ms' }}
           >
-            <div className="relative overflow-hidden rounded-[28px] border border-black/[0.08] bg-[var(--color-pure-white)] p-6 sm:p-8">
-              <div className="pointer-events-none absolute inset-x-8 top-0 h-28 rounded-b-full bg-[var(--color-sky-tint)]/55 blur-2xl" />
-              <div className="relative grid grid-cols-2 items-center gap-4">
-                <div className="overflow-hidden rounded-[18px] border border-black/[0.06] bg-[var(--color-paper-warmth)]/60 p-3 animate-mascot-float">
-                  <img
-                    src="/illustrations/reception-empty.jpg"
-                    alt="Clinic Reception"
-                    className="h-44 w-full object-contain sm:h-52"
-                  />
-                </div>
-                <div
-                  className="overflow-hidden rounded-[18px] border border-black/[0.06] bg-[var(--color-paper-warmth)]/60 p-3 animate-mascot-float"
-                  style={{ animationDelay: '0.7s' }}
-                >
-                  <div className="h-44 w-full overflow-hidden rounded-[12px] sm:h-52">
-                    <img
-                      src="/illustrations/doctors-empty.png"
-                      alt="Medical Team"
-                      className="h-full w-full scale-[1.28] object-cover object-[50%_15%]"
-                    />
+            <div className="relative overflow-hidden rounded-[20px] border border-black/[0.08] bg-[var(--color-pure-white)] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-8">
+              <div className="relative grid grid-cols-2 gap-3.5">
+                <div className="group rounded-[14px] border border-black/[0.07] bg-[var(--color-paper-warmth)] p-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white">
+                    <AnimatedIcon icon={Users} motion="hover-scale" className="h-5 w-5 text-[var(--color-notion-blue)]" aria-hidden="true" />
                   </div>
+                  <p className="mt-3 text-[13px] font-semibold text-[var(--color-ink-black)]">Reception Desk</p>
+                  <p className="mt-0.5 text-[12px] text-[var(--color-graphite)]">Walk-in &amp; QR token intake</p>
+                </div>
+                <div className="group rounded-[14px] border border-black/[0.07] bg-[var(--color-paper-warmth)] p-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white">
+                    <AnimatedIcon icon={Stethoscope} motion="hover-scale" className="h-5 w-5 text-[var(--color-notion-blue)]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-3 text-[13px] font-semibold text-[var(--color-ink-black)]">Doctor Console</p>
+                  <p className="mt-0.5 text-[12px] text-[var(--color-graphite)]">One-tap call next &amp; notes</p>
+                </div>
+                <div className="group rounded-[14px] border border-black/[0.07] bg-[var(--color-paper-warmth)] p-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white">
+                    <AnimatedIcon icon={Activity} motion="pulse" className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                  </div>
+                  <p className="mt-3 text-[13px] font-semibold text-[var(--color-ink-black)]">Live Queue</p>
+                  <p className="mt-0.5 text-[12px] text-[var(--color-graphite)]">Real-time SSE token board</p>
+                </div>
+                <div className="group rounded-[14px] border border-black/[0.07] bg-[var(--color-paper-warmth)] p-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white">
+                    <AnimatedIcon icon={CalendarCheck} motion="hover-scale" className="h-5 w-5 text-[var(--color-notion-blue)]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-3 text-[13px] font-semibold text-[var(--color-ink-black)]">OPD Billing</p>
+                  <p className="mt-0.5 text-[12px] text-[var(--color-graphite)]">UPI, cash &amp; PDF invoices</p>
                 </div>
               </div>
             </div>

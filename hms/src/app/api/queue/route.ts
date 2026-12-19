@@ -48,7 +48,10 @@ const patchQueueSchema = z.object({
   tokenId: z.string().optional(),
   doctorId: z.string().optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
-  doctorState: z.enum(['in', 'break', 'paused', 'away', 'out']).optional(),
+  doctorState: z
+    .enum(['in', 'break', 'surgery', 'week_off', 'no_consultation', 'paused', 'away', 'out'])
+    .optional(),
+  doctorStatusNote: z.string().max(180).optional(),
   opdBookingOpen: z.boolean().optional(),
   holdPreceding: z.boolean().optional(),
 });
@@ -177,7 +180,7 @@ export async function POST(req: NextRequest) {
       amountPaid: result.invoice?.total,
       paymentMethod: result.invoice?.paymentMethod ?? result.invoice?.status,
       baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
-      includeInvoice: isPaymentEnabled(result.clinic),
+      includeInvoice: Boolean(result.invoice?.id) || isPaymentEnabled(result.clinic),
     };
 
     const payload = buildBookingWhatsAppPayload(waInput);
@@ -250,9 +253,18 @@ export async function PATCH(req: NextRequest) {
     if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
       const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only update their own OPD status.');
       if (denied) return denied;
+      const noteValue =
+        d.doctorStatusNote !== undefined
+          ? d.doctorStatusNote.trim() || null
+          : d.doctorState === 'in'
+            ? null
+            : undefined;
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
-        data: { doctorState: d.doctorState },
+        data: {
+          doctorState: d.doctorState,
+          ...(noteValue !== undefined ? { doctorStatusNote: noteValue } : {}),
+        },
       });
       emitClinicEvent(clinicId, 'opd_status_changed');
       return NextResponse.json({ updated });
@@ -377,6 +389,9 @@ export async function PATCH(req: NextRequest) {
         : {};
 
     if (d.action === 'MARK_DONE' && d.tokenId) {
+      if (user.role === 'DOCTOR') {
+        return NextResponse.json({ error: 'Only reception can mark a patient as completed.' }, { status: 403 });
+      }
       if (!doctorScopeWhere) {
         return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
       }

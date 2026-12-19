@@ -187,11 +187,11 @@ export default function AnalyticsPage() {
                       </span>
                       <div className="relative flex h-32 w-full max-w-[34px] items-end overflow-hidden rounded-t-[6px] bg-[var(--color-paper-warmth)]">
                         <div
-                          className="relative w-full rounded-t-[6px] bg-[var(--color-sky-tint)] transition-all duration-300"
+                          className="relative w-full rounded-t-[6px] bg-[var(--color-sky-tint)] transition-[height] duration-300"
                           style={{ height: `${Math.max(day.total > 0 ? 8 : 0, totalPct)}%` }}
                         >
                           <div
-                            className="absolute bottom-0 left-0 right-0 rounded-t-[4px] bg-[var(--color-notion-blue)] transition-all duration-300"
+                            className="absolute bottom-0 left-0 right-0 rounded-t-[4px] bg-[var(--color-notion-blue)] transition-[height] duration-300"
                             style={{ height: `${donePct}%` }}
                           />
                         </div>

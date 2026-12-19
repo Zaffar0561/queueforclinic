@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, Mail, Plus, Power, RefreshCw, ShieldCheck, Trash2, Upload, UserPlus } from 'lucide-react';
@@ -8,7 +9,7 @@ import { validateEmailSyntax } from '@/lib/email-validator';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -303,47 +304,11 @@ export default function SuperAdminPage() {
             </p>
             <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Hospitals</h1>
           </div>
-          <Button onClick={() => setNewOpen(true)}>
+          <Link href="/superadmin/new" className={buttonVariants()}>
             <AnimatedIcon icon={Plus} className="h-4 w-4" />
             Add Hospital & Staff
-          </Button>
+          </Link>
         </div>
-
-        <Card surface="white" className="space-y-3 p-4">
-          <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
-          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates Doctor/Admin + Receptionist logins and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
-          <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
-            <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
-            <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
-            <Input placeholder="Address" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
-            <Input placeholder="Doctor name *" value={quick.doctorName} onChange={(e) => setQuick({ ...quick, doctorName: e.target.value })} required />
-            <Input placeholder="Speciality" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} />
-            <label className="grid gap-1 text-[12px] text-[#707070]">Morning start<Input type="time" value={quick.morningStart} onChange={(e) => setQuick({ ...quick, morningStart: e.target.value })} required /></label>
-            <label className="grid gap-1 text-[12px] text-[#707070]">Morning end<Input type="time" value={quick.morningEnd} onChange={(e) => setQuick({ ...quick, morningEnd: e.target.value })} required /></label>
-            <label className="flex items-center gap-2 text-[13px]"><Switch checked={quick.eveningEnabled} onCheckedChange={(v) => setQuick({ ...quick, eveningEnabled: v })} /> Evening shift</label>
-            {quick.eveningEnabled && (<>
-              <label className="grid gap-1 text-[12px] text-[#707070]">Evening start<Input type="time" value={quick.eveningStart} onChange={(e) => setQuick({ ...quick, eveningStart: e.target.value })} required /></label>
-              <label className="grid gap-1 text-[12px] text-[#707070]">Evening end<Input type="time" value={quick.eveningEnd} onChange={(e) => setQuick({ ...quick, eveningEnd: e.target.value })} required /></label>
-            </>)}
-            <Input type="number" placeholder="Fee ₹" value={quick.doctorFee} onChange={(e) => setQuick({ ...quick, doctorFee: Number(e.target.value) })} />
-            <Input type="email" placeholder="Doctor email *" value={quick.doctorEmail} onChange={(e) => setQuick({ ...quick, doctorEmail: e.target.value })} required />
-            <Input placeholder="Receptionist name *" value={quick.receptionistName} onChange={(e) => setQuick({ ...quick, receptionistName: e.target.value })} required />
-            <Input type="email" placeholder="Receptionist email *" value={quick.receptionistEmail} onChange={(e) => setQuick({ ...quick, receptionistEmail: e.target.value })} required />
-            <Input type="tel" inputMode="numeric" placeholder="WhatsApp 10-digit (6-9)" value={quick.whatsappNumber} onChange={(e) => setQuick({ ...quick, whatsappNumber: e.target.value.replace(/\D/g, '').slice(-10) })} />
-            <select aria-label="Plan" className="h-10 rounded-[8px] border border-black/[0.12] px-3 text-[14px]" value={quick.plan} onChange={(e) => setQuick({ ...quick, plan: e.target.value as typeof quick.plan })}>
-              <option value="BASIC">Basic · ₹2,499/mo</option>
-              <option value="PRO">Pro · ₹4,999/mo</option>
-              <option value="ULTRA">Ultra · ₹8,999/mo</option>
-            </select>
-            <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + logins'}</Button>
-          </form>
-          {copyMessage && (
-            <div className="space-y-2">
-              <textarea readOnly value={copyMessage} rows={10} className="w-full rounded-[10px] border border-black/[0.1] p-3 text-[13px]" aria-label="Message to send doctor" />
-              <Button size="sm" onClick={() => { void navigator.clipboard.writeText(copyMessage); toast.success('Copied'); }}>Copy message for doctor</Button>
-            </div>
-          )}
-        </Card>
 
         <Card surface="white">
           {isLoading ? (
@@ -465,7 +430,7 @@ export default function SuperAdminPage() {
               </div>
               <div className="h-1 overflow-hidden rounded-full bg-[var(--color-paper-warmth)]">
                 <div
-                  className="h-full rounded-full bg-[var(--color-notion-blue)] transition-all duration-300"
+                  className="h-full rounded-full bg-[var(--color-notion-blue)] transition-[width] duration-300"
                   style={{ width: `${Math.round((wizardStep / 3) * 100)}%` }}
                 />
               </div>
