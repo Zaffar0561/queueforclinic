@@ -144,7 +144,7 @@ export function SelectContent({
     <div
       role="listbox"
       className={cn(
-        'absolute left-0 top-[calc(100%+4px)] z-50 max-h-64 w-full overflow-y-auto rounded-[8px] border border-black/10 bg-[#ffffff] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.08)]',
+        'absolute left-0 top-[calc(100%+4px)] z-[100] max-h-64 w-full overflow-y-auto rounded-[8px] border border-black/10 bg-[#ffffff] p-1 shadow-[0_6px_20px_rgba(0,0,0,0.08)]',
         className
       )}
     >

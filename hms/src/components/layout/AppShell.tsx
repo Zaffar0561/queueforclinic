@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -52,7 +52,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [sidebarReady, setSidebarReady] = useState(false);
   const [opdPromptOpen, setOpdPromptOpen] = useState(false);
+  const [nowLabel, setNowLabel] = useState('');
+
+  useEffect(() => {
+    const fmt = () =>
+      new Intl.DateTimeFormat('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+      }).format(new Date());
+    setNowLabel(fmt());
+    const id = setInterval(() => setNowLabel(fmt()), 15_000);
+    return () => clearInterval(id);
+  }, []);
 
   const { data, isSuperAdmin, isDoctor, can, canAccessPage } = usePermissions();
 
@@ -101,13 +118,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [canToggleOpd, data?.clinic]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       const saved = localStorage.getItem('qf_sidebar_collapsed');
       if (saved === '1') setCollapsed(true);
     } catch {
       // ignore
     }
+    setSidebarReady(true);
   }, []);
 
   useEffect(() => {
@@ -139,31 +157,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Left Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] transition-[width] duration-200 md:flex',
+          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] md:flex',
+          sidebarReady && 'transition-[width] duration-200',
           collapsed ? 'w-[72px]' : 'w-60'
         )}
       >
         {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between border-b border-black/[0.06] px-3.5">
-          <Link
-            href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
-            className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
-          >
-            {data?.clinic?.logoUrl ? (
-              <img
-                src={data.clinic.logoUrl}
-                alt={data.clinic.name}
-                className="h-8 w-8 shrink-0 rounded-lg border border-black/[0.08] bg-white object-contain p-0.5"
-              />
-            ) : (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[13px] font-bold text-white">
-                {(data?.clinic?.name ?? 'QF').slice(0, 2).toUpperCase()}
-              </span>
-            )}
-            {!collapsed && (
+        <div
+          className={cn(
+            'flex h-16 items-center border-b border-black/[0.06]',
+            collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+          )}
+        >
+          {!collapsed && (
+            <Link
+              href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
+              className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+            >
+              {data?.clinic?.logoUrl ? (
+                <img
+                  src={data.clinic.logoUrl}
+                  alt={data.clinic.name}
+                  className="h-8 w-8 shrink-0 rounded-lg border border-black/[0.08] bg-white object-contain p-0.5"
+                />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[13px] font-bold text-white">
+                  {(data?.clinic?.name ?? 'QF').slice(0, 2).toUpperCase()}
+                </span>
+              )}
               <span className="truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
-            )}
-          </Link>
+            </Link>
+          )}
           <button
             type="button"
             onClick={toggleCollapse}
@@ -437,7 +461,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </SheetContent>
         </Sheet>
 
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-4 sm:px-8 sm:py-5">
+          {nowLabel && (
+            <div className="mb-2.5 flex justify-end">
+              <div className="inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-[#ffffff]/85 px-3.5 py-1.5 text-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] backdrop-blur-md tabular-nums">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                <span className="font-semibold text-[#111111]">{nowLabel.split(',').slice(-1)[0]?.trim() || nowLabel}</span>
+                <span className="text-black/20">·</span>
+                <span className="text-[#615d59]">{nowLabel.split(',').slice(0, -1).join(',')}</span>
+              </div>
+            </div>
+          )}
           {children}
         </main>
       </div>

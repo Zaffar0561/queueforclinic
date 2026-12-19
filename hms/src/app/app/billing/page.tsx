@@ -126,7 +126,10 @@ export default function BillingPage() {
               Accounts · Sales Invoice · UPI: <code className="text-[#111111]">{data?.clinic.upiId || 'Not set'}</code>
             </p>
             <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">
-              OPD Billing &amp; PDF Invoices
+              OPD Billing &amp; PDF Invoices{' '}
+              <span className="text-[16px] font-medium text-[#615d59] tabular-nums">
+                ({(data?.invoices ?? []).length} total · ₹{(data?.invoices ?? []).reduce((s, i) => s + i.total, 0)})
+              </span>
             </h1>
           </div>
           {canCreateBilling && (

@@ -54,6 +54,29 @@ export default function PatientsPage() {
   const [dateTo, setDateTo] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<PatientRow | null>(null);
 
+  const { data: billingData } = useQuery<{
+    invoices: Array<{
+      id: string;
+      invoiceNo: string;
+      total: number;
+      status: string;
+      paymentMethod: string | null;
+      createdAt?: string;
+      patient: { mrn: string; phone: string };
+    }>;
+  }>({
+    queryKey: ['patient-sheet-bills', selectedPatient?.id],
+    queryFn: () => fetchJson('/api/billing', { cache: 'no-store' }),
+    enabled: Boolean(selectedPatient),
+  });
+
+  const patientBills = useMemo(() => {
+    if (!selectedPatient || !billingData?.invoices) return [];
+    return billingData.invoices.filter(
+      (inv) => inv.patient?.mrn === selectedPatient.mrn || inv.patient?.phone === selectedPatient.phone
+    );
+  }, [selectedPatient, billingData]);
+
   useQueueStream({ queryKey: ['patients'] });
 
   const { data, isLoading, isError, error, refetch } = useQuery<{ patients: PatientRow[] }>({
@@ -162,7 +185,9 @@ export default function PatientsPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[13px] text-[#757575]">Healthcare · Patient Master Index</p>
-            <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">Patients</h1>
+            <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">
+              Patients <span className="text-[16px] font-medium text-[#615d59] tabular-nums">({filteredPatients.length} total)</span>
+            </h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-64">
@@ -183,7 +208,7 @@ export default function PatientsPage() {
           </div>
         </div>
 
-        <Card surface="white" className="mb-4 p-3.5">
+        <Card surface="white" className="relative z-20 mb-4 overflow-visible p-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="w-full sm:w-40">
               <Select value={genderFilter} onValueChange={setGenderFilter}>
@@ -207,23 +232,18 @@ export default function PatientsPage() {
                   <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="oldest">Oldest First</SelectItem>
                   <SelectItem value="name">Name (A–Z)</SelectItem>
-                  <SelectItem value="age">Age</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Input
               type="date"
-              aria-label="Registered from date"
+              aria-label="Filter by registered date"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="w-full sm:w-40"
-            />
-            <Input
-              type="date"
-              aria-label="Registered to date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="w-full sm:w-40"
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setDateTo(e.target.value);
+              }}
+              className="w-full sm:w-44"
             />
             {activeFilterCount > 0 && (
               <Button type="button" variant="subtle" size="sm" onClick={clearFilters}>
@@ -412,6 +432,30 @@ export default function PatientsPage() {
                   <Link href="/app/billing" className="inline-flex items-center rounded-[8px] border border-black/15 px-3 py-1.5 text-[13px] font-medium hover:bg-[#f6f5f4]">
                     New Bill
                   </Link>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/billing', { cache: 'no-store' });
+                        const d = await res.json();
+                        const inv = (d?.invoices ?? []).find(
+                          (i: { id: string; patient?: { mrn?: string; phone?: string } }) =>
+                            i.patient?.mrn === selectedPatient.mrn || i.patient?.phone === selectedPatient.phone
+                        );
+                        if (!inv) {
+                          toast.error('No invoice found for this patient yet.');
+                          return;
+                        }
+                        window.open(`/api/billing/${inv.id}/pdf`, '_blank', 'noopener');
+                      } catch {
+                        toast.error('Could not open invoice PDF.');
+                      }
+                    }}
+                  >
+                    Invoice PDF
+                  </Button>
                 </div>
 
                 <Tabs defaultValue="demographics" className="mt-5">
@@ -430,8 +474,33 @@ export default function PatientsPage() {
                   <TabsContent value="visits" className="text-[14px] text-[#615d59]">
                     Total OPD visits recorded: <span className="font-semibold text-[#111111] tabular-nums">{selectedPatient._count.queueTokens}</span>
                   </TabsContent>
-                  <TabsContent value="bills" className="text-[14px] text-[#615d59]">
-                    Total invoices generated: <span className="font-semibold text-[#111111] tabular-nums">{selectedPatient._count.invoices}</span>
+                  <TabsContent value="bills" className="space-y-2.5 text-[14px]">
+                    {patientBills.length === 0 ? (
+                      <p className="text-[#615d59]">No invoices generated yet.</p>
+                    ) : (
+                      patientBills.map((inv) => (
+                        <div
+                          key={inv.id}
+                          className="flex items-center justify-between gap-2 rounded-[8px] border border-black/[0.08] px-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium text-[#111111] tabular-nums">{inv.invoiceNo}</div>
+                            <div className="text-[12px] text-[#615d59] tabular-nums">
+                              ₹{inv.total} · {inv.status}
+                              {inv.paymentMethod ? ` (${inv.paymentMethod})` : ''}
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => window.open(`/api/billing/${inv.id}/pdf`, '_blank', 'noopener')}
+                          >
+                            PDF
+                          </Button>
+                        </div>
+                      ))
+                    )}
                   </TabsContent>
                 </Tabs>
               </>

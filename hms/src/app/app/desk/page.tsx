@@ -386,7 +386,7 @@ export default function ReceptionDeskPage() {
 
   return (
     <AppShell>
-      <div className="space-y-5">
+      <div className="space-y-3">
         {isError && (
           <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
             <div className="text-[13px] text-red-700">
@@ -645,7 +645,7 @@ export default function ReceptionDeskPage() {
                     className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-[16px] font-semibold text-white"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
-                    Send on WhatsApp
+                    Resend WhatsApp
                   </a>
                 )}
               </div>
@@ -681,23 +681,36 @@ export default function ReceptionDeskPage() {
             {canManageActiveDoc && (
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="flex-1"
-                    disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
-                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
-                  >
-                    <Play className="h-4 w-4" />
-                    {serving ? 'Done, call next' : 'Call next'}
-                  </Button>
-                  {serving && (
+                  {serving && waiting.length === 0 ? (
                     <Button
-                      variant="subtle"
-                      aria-label="Complete current patient"
-                      title="Mark Done"
+                      className="flex-1"
+                      disabled={actionMutation.isPending}
                       onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                     >
                       <CheckCircle2 className="h-4 w-4" />
+                      Mark Done
                     </Button>
+                  ) : (
+                    <>
+                      <Button
+                        className="flex-1"
+                        disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
+                        onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
+                      >
+                        <Play className="h-4 w-4" />
+                        {serving ? 'Done, call next' : 'Call next'}
+                      </Button>
+                      {serving && (
+                        <Button
+                          variant="subtle"
+                          aria-label="Complete current patient"
+                          title="Mark Done"
+                          onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
                 {serving && (
@@ -727,14 +740,18 @@ export default function ReceptionDeskPage() {
                   ? `On Hold (${onHold.length})`
                   : 'Completed Today'}
               </h2>
-              <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f6f5f4] p-0.5 text-[12px]">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-medium text-[#615d59] tabular-nums">
+                  Total: {waiting.length + onHold.length + (serving ? 1 : 0)}
+                </span>
+                <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f6f5f4] p-0.5 text-[12px]">
                 <button
                   onClick={() => setQueueFilter('ACTIVE')}
                   className={`rounded-[6px] px-2.5 py-1 font-medium ${
                     queueFilter === 'ACTIVE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
                   }`}
                 >
-                  Active
+                  Active ({waiting.length + (serving ? 1 : 0)})
                 </button>
                 <button
                   onClick={() => setQueueFilter('ON_HOLD')}
@@ -742,7 +759,7 @@ export default function ReceptionDeskPage() {
                     queueFilter === 'ON_HOLD' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
                   }`}
                 >
-                  On Hold{onHold.length > 0 ? ` (${onHold.length})` : ''}
+                  On Hold ({onHold.length})
                 </button>
                 <button
                   onClick={() => setQueueFilter('DONE')}
@@ -750,8 +767,9 @@ export default function ReceptionDeskPage() {
                     queueFilter === 'DONE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
                   }`}
                 >
-                  Done
+                  Done ({(data?.tokens ?? []).filter((t) => t.status === 'DONE').length})
                 </button>
+              </div>
               </div>
             </div>
 
@@ -962,7 +980,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                         }))
                       }
                     />
-                    Active
+                    Active ({waiting.length + (serving ? 1 : 0)})
                   </label>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
