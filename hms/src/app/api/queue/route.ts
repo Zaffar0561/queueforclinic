@@ -11,6 +11,7 @@ import { generateInvoicePdfById } from '@/lib/invoice-service';
 import {
   buildBookingWhatsAppPayload,
   dispatchWhatsAppBookingConfirmation,
+  isWhatsAppCloudConfigured,
   resolvePublicBaseUrl,
 } from '@/lib/whatsapp';
 
@@ -184,7 +185,7 @@ export async function POST(req: NextRequest) {
     };
 
     const payload = buildBookingWhatsAppPayload(waInput);
-    const hasAutoBridge = isCloudApiEnabled(result.clinic) && Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL || process.env.WHATSAPP_CLOUD_API_TOKEN);
+    const hasAutoBridge = isCloudApiEnabled(result.clinic) && isWhatsAppCloudConfigured();
 
     if (hasAutoBridge) {
       void (async () => {

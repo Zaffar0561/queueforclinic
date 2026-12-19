@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { AuthError } from '@/lib/guard';
 import { QueueError } from '@/lib/queue';
+import { reportError } from '@/lib/monitor';
 
 export function apiError(err: unknown) {
   if (err instanceof AuthError || err instanceof QueueError) {
@@ -21,6 +22,6 @@ export function apiError(err: unknown) {
       );
     }
   }
-  console.error(err);
+  reportError(err, 'api');
   return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
 }

@@ -4,6 +4,7 @@ import { dateKeyFor, isSafeLogoUrl } from '@/lib/domain';
 import { claimWebhookEvent, deriveWebhookEventKey } from '@/lib/payment-intent';
 import { checkRateLimit, checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import {
+  isWhatsAppCloudConfigured,
   resolvePublicBaseUrl,
   signInvoicePublicAccess,
   verifyInvoicePublicAccess,
@@ -65,6 +66,12 @@ describe('SSRF & logo URL safety', () => {
     expect(isSafeLogoUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeLogoUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
     expect(isSafeLogoUrl('//evil.example.com/logo.png', { allowRelative: true })).toBe(false);
+    // P0: https only, no IP literals (incl. IPv4-mapped IPv6 hex), no rebinding hosts
+    expect(isSafeLogoUrl('http://cdn.example.com/logo.png')).toBe(false);
+    expect(isSafeLogoUrl('https://[::ffff:a9fe:a9fe]/latest/meta-data/')).toBe(false);
+    expect(isSafeLogoUrl('https://8.8.8.8/logo.png')).toBe(false);
+    expect(isSafeLogoUrl('https://127.0.0.1.nip.io/logo.png')).toBe(false);
+    expect(isSafeLogoUrl('https://localtest.me/logo.png')).toBe(false);
     expect(isSafeLogoUrl('/local.png', { allowRelative: false })).toBe(false);
   });
 
@@ -141,5 +148,27 @@ describe('hardened auth, webhook & WhatsApp security', () => {
     process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
     expect(resolvePublicBaseUrl('https://clinic.example.com')).toBe('https://clinic.example.com');
     process.env.NEXT_PUBLIC_APP_URL = prev;
+  });
+});
+
+describe('P0 env contract', () => {
+  it('WhatsApp Cloud configured only with canonical token + phone id', () => {
+    const prevToken = process.env.WHATSAPP_TOKEN;
+    const prevPhone = process.env.WHATSAPP_PHONE_ID;
+    const prevLegacy = process.env.WHATSAPP_CLOUD_API_TOKEN;
+    try {
+      delete process.env.WHATSAPP_TOKEN;
+      delete process.env.WHATSAPP_PHONE_ID;
+      process.env.WHATSAPP_CLOUD_API_TOKEN = 'legacy-only';
+      expect(isWhatsAppCloudConfigured()).toBe(false);
+      process.env.WHATSAPP_TOKEN = 'token';
+      expect(isWhatsAppCloudConfigured()).toBe(false);
+      process.env.WHATSAPP_PHONE_ID = '123';
+      expect(isWhatsAppCloudConfigured()).toBe(true);
+    } finally {
+      if (prevToken === undefined) delete process.env.WHATSAPP_TOKEN; else process.env.WHATSAPP_TOKEN = prevToken;
+      if (prevPhone === undefined) delete process.env.WHATSAPP_PHONE_ID; else process.env.WHATSAPP_PHONE_ID = prevPhone;
+      if (prevLegacy === undefined) delete process.env.WHATSAPP_CLOUD_API_TOKEN; else process.env.WHATSAPP_CLOUD_API_TOKEN = prevLegacy;
+    }
   });
 });

@@ -75,7 +75,8 @@ async function seedClinic(opts: {
     });
   }
 
-  const pwHash = await bcrypt.hash(process.env.SEED_PASSWORD || 'Demo@1234', 10);
+  if (!process.env.SEED_PASSWORD) throw new Error('SEED_PASSWORD is required; no default seed password');
+  const pwHash = await bcrypt.hash(process.env.SEED_PASSWORD, 10);
 
   await prisma.user.upsert({
     where: { email: opts.adminEmail },
@@ -145,7 +146,8 @@ async function seedClinic(opts: {
 }
 
 async function main() {
-  const superHash = await bcrypt.hash(process.env.SEED_PASSWORD || 'SuperAdmin@1234', 10);
+  if (!process.env.SEED_PASSWORD) { console.warn('SEED_PASSWORD not set; skipping seed (no default password).'); return; }
+  const superHash = await bcrypt.hash(process.env.SEED_PASSWORD, 10);
   await prisma.user.upsert({
     where: { email: 'superadmin@queueflow.hms' },
     update: { passwordHash: superHash },

@@ -206,6 +206,10 @@ export default function LoginPage() {
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
         QueueForClinic · Multi-Hospital OPD
+        <br />
+        <Link href="/privacy" className="underline">Privacy</Link>
+        {' · '}
+        <Link href="/terms" className="underline">Terms</Link>
       </footer>
     </div>
   );

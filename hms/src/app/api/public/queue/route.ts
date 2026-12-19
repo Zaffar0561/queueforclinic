@@ -10,6 +10,7 @@ import { generateInvoicePdfById } from '@/lib/invoice-service';
 import {
   buildBookingWhatsAppPayload,
   dispatchWhatsAppBookingConfirmation,
+  isWhatsAppCloudConfigured,
   resolvePublicBaseUrl,
 } from '@/lib/whatsapp';
 
@@ -59,37 +60,42 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
     }
 
-    const doctors = await db.doctor.findMany({
-      where: { clinicId: clinic.id, isActive: true },
-      select: {
-        id: true,
-        name: true,
-        specialty: true,
-        consultationFee: true,
-        defaultMins: true,
-        doctorState: true,
-        doctorStatusNote: true,
-        shifts: true,
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
     const rawDt = req.nextUrl.searchParams.get('dt') || '';
     const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? rawDt : todayKey(clinic.timezone);
-
-    const tokens = activeDoctor
-      ? await db.queueToken.findMany({
-          where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
-          orderBy: { tokenNumber: 'asc' },
-          select: {
-            tokenNumber: true,
-            status: true,
-            calledAt: true,
-            doneAt: true,
-          },
-        })
-      : [];
+    // Parallel: doctors and tokens (when doctor known) in one round-trip batch
+    const [doctors, prefetchedTokens] = await Promise.all([
+      db.doctor.findMany({
+        where: { clinicId: clinic.id, isActive: true },
+        select: {
+          id: true,
+          name: true,
+          specialty: true,
+          consultationFee: true,
+          defaultMins: true,
+          doctorState: true,
+          doctorStatusNote: true,
+          shifts: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      doctorIdParam
+        ? db.queueToken.findMany({
+            where: { clinicId: clinic.id, doctorId: doctorIdParam, dateKey, shift },
+            orderBy: { tokenNumber: 'asc' },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
+    const tokens = prefetchedTokens && activeDoctor?.id === doctorIdParam
+      ? prefetchedTokens
+      : activeDoctor
+        ? await db.queueToken.findMany({
+            where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
+            orderBy: { tokenNumber: 'asc' },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+          })
+        : [];
 
     const serving = tokens.find((t) => t.status === 'SERVING');
     const waitingCount = tokens.filter((t) => t.status === 'WAITING').length;
@@ -132,7 +138,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = await checkSharedRateLimit(`pub-book:${ip}`, 15, 60_000);
+    const rl = await checkSharedRateLimit(`pub-book:${ip}`, 5, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many booking attempts. Please wait a moment and try again.' },
@@ -161,6 +167,18 @@ export async function POST(req: NextRequest) {
               : 'Enter a valid card approval / last-4 reference (4-16 characters).',
         },
         { status: 400 }
+      );
+    }
+
+    const phoneRl = await checkSharedRateLimit(
+      `pub-book-phone:${clinic.id}:${parsed.data.patientPhone.replace(/\D/g, '').slice(-10)}`,
+      3,
+      60 * 60_000
+    );
+    if (!phoneRl.ok) {
+      return NextResponse.json(
+        { error: 'Too many bookings for this mobile number. Please wait or call the clinic.' },
+        { status: 429, headers: { 'Retry-After': String(phoneRl.retryAfterSec) } }
       );
     }
 
@@ -202,7 +220,7 @@ export async function POST(req: NextRequest) {
     };
 
     const whatsapp = buildBookingWhatsAppPayload(waInput);
-    const hasAutoBridge = isCloudApiEnabled(clinic) && Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL || process.env.WHATSAPP_CLOUD_API_TOKEN);
+    const hasAutoBridge = isCloudApiEnabled(clinic) && isWhatsAppCloudConfigured();
     if (hasAutoBridge) {
       void (async () => {
         try {

@@ -326,10 +326,19 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    host.endsWith('.arpa')
+    host.endsWith('.arpa') ||
+    // DNS-rebinding style hosts that resolve to caller-chosen IPs
+    host === 'localtest.me' ||
+    host.endsWith('.localtest.me') ||
+    host.endsWith('.nip.io') ||
+    host.endsWith('.sslip.io') ||
+    host.endsWith('.xip.io')
   ) {
     return true;
   }
+  // No IP-literal logo hosts at all (covers IPv4-mapped IPv6 hex form
+  // e.g. ::ffff:a9fe:a9fe = 169.254.169.254, and plain public IPs).
+  if (host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return true;
   if (PRIVATE_IPV4_RE.test(host)) return true;
   // Block IPv6 link-local (fe80::/10), unique-local (fc00::/7), and IPv4-mapped loopback/private
   if (host.includes(':')) {
@@ -379,7 +388,7 @@ export function isSafeLogoUrl(
   } catch {
     return false;
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (parsed.protocol !== 'https:') return false;
   if (parsed.username || parsed.password) return false;
   if (isPrivateOrLocalHostname(parsed.hostname)) return false;
   return true;

@@ -147,7 +147,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
 
   // Automatic payment confirmation listener (SSE-triggered + 2.5s poll fallback)
   const { data: intentPoll } = useQuery<{
-    intent: { id: string; status: string; providerRef: string; utr: string };
+    intent: { id: string; status: string };
     booking: BookingResult | null;
   }>({
     queryKey: ['payment-intent-status', intent?.id],
@@ -199,7 +199,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
         throw new Error('Please enter your full name (at least 2 characters).');
       }
       if (!isValidPhone10(cleanPhone)) {
-        throw new Error('Please enter a valid 10-digit mobile number.');
+        throw new Error('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
       }
       const res = await fetch('/api/public/payment-intent', {
         method: 'POST',
@@ -292,7 +292,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
       setFormError('');
       const cleanPhone = sanitizeDigits(phone, 10);
       if (name.trim().length < 2) throw new Error('Please enter your full name (at least 2 characters).');
-      if (!isValidPhone10(cleanPhone)) throw new Error('Please enter a valid 10-digit mobile number.');
+      if (!isValidPhone10(cleanPhone)) throw new Error('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
       let res: Response;
       try {
         res = await fetch('/api/public/queue', {
@@ -575,6 +575,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                       Invoice PDF
                     </a>
                   )}
+                  {booked.whatsappUrl && (
                   <a
                     href={booked.whatsappUrl}
                     target="_blank"
@@ -587,6 +588,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                     <MessageCircle className="h-4 w-4 text-emerald-600" />
                     {booked.autoSent ? 'WhatsApp Copy' : 'WhatsApp'}
                   </a>
+                  )}
                 </div>
               </div>
             </div>

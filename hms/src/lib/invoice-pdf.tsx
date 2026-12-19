@@ -144,7 +144,8 @@ const styles = StyleSheet.create({
 
 function isPdfRenderableImage(url?: string): boolean {
   if (!url) return false;
-  return isSafeLogoUrl(url, { allowEmpty: false, allowRelative: false });
+  // Server-side PDF must never fetch a remote URL (SSRF): embedded data URI only.
+  return url.startsWith('data:image/') && isSafeLogoUrl(url, { allowEmpty: false, allowRelative: false });
 }
 
 export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {

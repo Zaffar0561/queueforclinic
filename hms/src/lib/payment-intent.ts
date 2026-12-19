@@ -3,7 +3,12 @@ import { acquireTxLock, db } from '@/lib/db';
 import { emitClinicEvent } from '@/lib/events';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { allocateTokenTx, QueueError } from '@/lib/queue';
-import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
+import { isCloudApiEnabled } from '@/lib/domain';
+import {
+  buildBookingWhatsAppPayload,
+  dispatchWhatsAppBookingConfirmation,
+  isWhatsAppCloudConfigured,
+} from '@/lib/whatsapp';
 
 export interface SettledBookingPayload {
   tokenNumber: number;
@@ -54,7 +59,7 @@ export async function getSettledBookingByTokenId(
     includeInvoice: true,
   });
 
-  const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
+  const hasAutoBridge = isCloudApiEnabled(token.clinic) && isWhatsAppCloudConfigured();
   return {
     tokenNumber: token.tokenNumber,
     dateKey: token.dateKey,
@@ -182,7 +187,7 @@ export async function settlePaymentIntentIdempotent(params: {
   };
 
   const whatsapp = buildBookingWhatsAppPayload(waInput);
-  const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
+  const hasAutoBridge = isCloudApiEnabled(result.clinic) && isWhatsAppCloudConfigured();
   if (hasAutoBridge) {
     void (async () => {
       try {

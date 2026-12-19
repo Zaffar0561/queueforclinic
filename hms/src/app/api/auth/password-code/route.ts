@@ -131,18 +131,37 @@ export async function POST(req: Request) {
         return invalid;
       }
       if (!passwordCodeMatches(user.id, parsed.data.code, record.codeHash)) {
-        await db.passwordResetCode.update({
-          where: { userId: user.id },
+        // Atomic conditional increment: concurrent guesses cannot pass the cap.
+        await db.passwordResetCode.updateMany({
+          where: {
+            userId: user.id,
+            codeHash: record.codeHash,
+            attempts: { lt: PASSWORD_CODE_MAX_ATTEMPTS },
+            expiresAt: { gt: new Date() },
+          },
           data: { attempts: { increment: 1 } },
         });
         return invalid;
       }
 
       const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
-      await db.$transaction([
-        db.user.update({ where: { id: user.id }, data: { passwordHash } }),
-        db.passwordResetCode.deleteMany({ where: { userId: user.id } }),
-      ]);
+      try {
+        await db.$transaction(async (tx) => {
+          // Single-use claim: only the request that deletes the code may reset.
+          const claimed = await tx.passwordResetCode.deleteMany({
+            where: {
+              userId: user.id,
+              codeHash: record.codeHash,
+              attempts: { lt: PASSWORD_CODE_MAX_ATTEMPTS },
+              expiresAt: { gt: new Date() },
+            },
+          });
+          if (claimed.count !== 1) throw new Error('code already used');
+          await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+        });
+      } catch {
+        return invalid;
+      }
       return NextResponse.json({ ok: true, message: 'Password changed. Sign in with your new password.' });
     }
 

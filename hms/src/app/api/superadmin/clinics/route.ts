@@ -84,7 +84,12 @@ const createClinicSchema = z.object({
 });
 
 const patchClinicSchema = z.object({
-  clinicId: z.string().min(1),
+  clinicId: z.string().min(1).optional(),
+  updateSuperAdminEmail: z
+    .object({
+      newEmail: z.string().trim().email('Enter a valid email address'),
+    })
+    .optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   plan: z.nativeEnum(PlanTier).optional(),
   extendDays: z.number().int().min(1).max(365).optional(),
@@ -394,6 +399,25 @@ export async function PATCH(req: NextRequest) {
     }
 
     const d = parsed.data;
+    if (d.updateSuperAdminEmail) {
+      const emailCheck = await verifyEmailDeliverable(d.updateSuperAdminEmail.newEmail);
+      if (!emailCheck.valid) {
+        return NextResponse.json({ error: emailCheck.reason || 'Invalid email address' }, { status: 400 });
+      }
+      const conflict = await db.user.findUnique({ where: { email: emailCheck.email } });
+      if (conflict && conflict.id !== admin.id) {
+        return NextResponse.json({ error: 'This email is already assigned to another account.' }, { status: 409 });
+      }
+      const updated = await db.user.update({
+        where: { id: admin.id },
+        data: { email: emailCheck.email },
+        select: { id: true, email: true, role: true },
+      });
+      return NextResponse.json({ user: updated });
+    }
+    if (!d.clinicId) {
+      return NextResponse.json({ error: 'clinicId: Required' }, { status: 400 });
+    }
     const clinic = await db.clinic.findUnique({ where: { id: d.clinicId } });
     if (!clinic) return NextResponse.json({ error: 'Clinic not found' }, { status: 404 });
 

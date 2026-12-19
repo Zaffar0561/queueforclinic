@@ -10,9 +10,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
+      - key: DATABASE_URL_DATABASE_URL
         sync: false
-      - key: DIRECT_URL
+      - key: DATABASE_URL_UNPOOLED
         sync: false
       - key: AUTH_SECRET
         generateValue: true
@@ -24,10 +24,6 @@ services:
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
-      - key: WHATSAPP_WEBHOOK_URL
-        sync: false
-      - key: WHATSAPP_WEBHOOK_SECRET
-        sync: false
       - key: WHATSAPP_APP_SECRET
         sync: false
       - key: WHATSAPP_VERIFY_TOKEN
@@ -35,16 +31,3 @@ services:
       - key: RESEND_API_KEY
         sync: false
 
-  - type: web
-    name: queueflow-whatsapp-bridge
-    runtime: node
-    rootDir: whatsapp-bridge
-    plan: free
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: WHATSAPP_WEBHOOK_SECRET
-        generateValue: true

@@ -161,6 +161,28 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
 
   const dateKey = todayKey(clinic.timezone);
 
+  // Public booking flood guard: one active token per phone per doctor/shift/day.
+  // Desk (receptionist) is exempt so family members can share a phone at the counter.
+  if ((source === 'QR' || source === 'WHATSAPP') && clinic.patients[0]) {
+    const active = await tx.queueToken.findFirst({
+      where: {
+        clinicId,
+        doctorId,
+        patientId: clinic.patients[0].id,
+        dateKey,
+        shift,
+        status: { in: ['WAITING', 'SERVING'] },
+      },
+      select: { tokenNumber: true },
+    });
+    if (active) {
+      throw new QueueError(
+        `This mobile number already has active token #${active.tokenNumber} for this doctor and shift.`,
+        409
+      );
+    }
+  }
+
   // Single SQL query for todayCount, lastTokenNum, and lastMrn (replaces 3 sequential queries)
   const [counters] = await tx.$queryRaw<
     Array<{ todayCount: number; lastTokenNum: number; lastMrn: string | null }>

@@ -125,7 +125,8 @@ const pgWindowIncrement: SharedWindowIncrement = async (key, nowMs, windowMs) =>
 
 /**
  * Shared PostgreSQL-backed rate limiter across serverless/multi-instance deployments.
- * Falls back to per-instance memory only if DATABASE_URL is unavailable.
+ * Falls back to per-instance memory only if no database URL is configured.
+ * Canonical env: DATABASE_URL_DATABASE_URL (Neon/Vercel) or DATABASE_URL.
  */
 export async function checkSharedRateLimit(
   key: string,
@@ -133,7 +134,7 @@ export async function checkSharedRateLimit(
   windowMs: number,
   increment: SharedWindowIncrement = pgWindowIncrement
 ): Promise<RateLimitResult> {
-  if (!process.env.DATABASE_URL && increment === pgWindowIncrement) {
+  if (!process.env.DATABASE_URL_DATABASE_URL && !process.env.DATABASE_URL && increment === pgWindowIncrement) {
     return checkRateLimit(key, limit, windowMs);
   }
   const now = Date.now();

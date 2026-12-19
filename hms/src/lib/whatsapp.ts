@@ -172,13 +172,18 @@ export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   return { trackUrl, invoiceUrl, messageText, whatsappUrl, recipientDigits: digits };
 }
 
+/** Canonical Meta Cloud API env: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID only. */
+export function isWhatsAppCloudConfigured(): boolean {
+  return Boolean(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_ID?.trim());
+}
+
 export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppParams): Promise<{
   trackUrl: string;
   invoiceUrl: string | null;
   messageText: string;
   whatsappUrl: string;
   autoSent: boolean;
-  provider: 'evolution' | 'webhook' | 'meta_cloud' | 'none';
+  provider: 'meta_cloud' | 'none';
 }> {
   const payload = buildBookingWhatsAppPayload(p);
   const dedupeKey = `${p.clinicSlug}:${p.patientPhone}:${p.dateKey}:${p.tokenNumber}`;
@@ -186,88 +191,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
     return { ...payload, autoSent: false, provider: 'none' };
   }
 
-  // 1. Evolution API (supports both Baileys clinic SIM and Official Meta Cloud API)
-  const evoUrl = process.env.EVOLUTION_API_URL?.replace(/\/+$/, '');
-  const evoKey = process.env.EVOLUTION_API_KEY;
-  const evoInstance = process.env.EVOLUTION_INSTANCE;
-  if (evoUrl && evoKey && evoInstance) {
-    try {
-      const headers = { 'Content-Type': 'application/json', apikey: evoKey };
-      const textRes = await fetch(`${evoUrl}/message/sendText/${encodeURIComponent(evoInstance)}`, {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({
-          number: payload.recipientDigits,
-          text: payload.messageText,
-        }),
-      });
-
-      const pdfMedia = p.includeInvoice ? p.invoicePdfBase64 || payload.invoiceUrl : null;
-      if (textRes.ok && pdfMedia) {
-        await fetch(`${evoUrl}/message/sendMedia/${encodeURIComponent(evoInstance)}`, {
-          method: 'POST',
-          headers,
-          signal: AbortSignal.timeout(15_000),
-          body: JSON.stringify({
-            number: payload.recipientDigits,
-            mediatype: 'document',
-            mimetype: 'application/pdf',
-            media: pdfMedia,
-            fileName: p.invoiceNo ? `${p.invoiceNo}.pdf` : 'invoice.pdf',
-            caption: `${p.clinicName} · OPD Invoice ${p.invoiceNo ?? ''}`.trim(),
-          }),
-        }).catch(() => {});
-      }
-
-      if (textRes.ok) {
-        return { ...payload, autoSent: true, provider: 'evolution' };
-      }
-    } catch {
-      // fall through to other providers
-    }
-  }
-
-  // 2. Custom Webhook / Local WhatsApp Web Bridge (scripts/whatsapp-bridge.mjs)
-  const webhookUrl = process.env.WHATSAPP_WEBHOOK_URL;
-  if (webhookUrl && webhookUrl.trim()) {
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (process.env.WHATSAPP_WEBHOOK_SECRET) {
-        headers.Authorization = `Bearer ${process.env.WHATSAPP_WEBHOOK_SECRET}`;
-      }
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers,
-        signal: AbortSignal.timeout(15_000),
-        body: JSON.stringify({
-          to: payload.recipientDigits,
-          clinicName: p.clinicName,
-          patientName: p.patientName,
-          doctorName: p.doctorName,
-          tokenNumber: padToken(p.tokenNumber),
-          shift: p.shift,
-          dateKey: p.dateKey,
-          invoiceNo: p.invoiceNo ?? null,
-          amountPaid: p.amountPaid ?? null,
-          paymentMethod: p.paymentMethod ?? null,
-          trackUrl: payload.trackUrl,
-          invoiceUrl: payload.invoiceUrl,
-          invoiceFilename: p.invoiceNo ? `${p.invoiceNo}.pdf` : 'invoice.pdf',
-          invoiceMimeType: 'application/pdf',
-          invoicePdfBase64: p.includeInvoice ? p.invoicePdfBase64 ?? null : null,
-          message: payload.messageText,
-        }),
-      });
-      if (res.ok) {
-        return { ...payload, autoSent: true, provider: 'webhook' };
-      }
-    } catch {
-      // fall through to Meta Cloud API if configured
-    }
-  }
-
-  // 2. Meta WhatsApp Cloud API (Utility Template if configured, else 24h-window text)
+  // Meta WhatsApp Cloud API only (Ultra). Basic/Pro use wa.me links.
   const token = process.env.WHATSAPP_TOKEN;
   const phoneId = process.env.WHATSAPP_PHONE_ID;
   const templateName = process.env.WHATSAPP_TEMPLATE_NAME;

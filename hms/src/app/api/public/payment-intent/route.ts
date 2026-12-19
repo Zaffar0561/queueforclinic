@@ -18,6 +18,29 @@ const createIntentSchema = z.object({
   paymentMethod: z.enum(['UPI', 'CARD']).default('UPI'),
 });
 
+
+// Unauthenticated status polling returns the minimum: no UTR/providerRef,
+// invoice id, payment ref, or WhatsApp link (contains patient phone/name).
+function minimalBooking(booking: Awaited<ReturnType<typeof getSettledBookingByTokenId>>) {
+  if (!booking) return null;
+  return {
+    tokenNumber: booking.tokenNumber,
+    dateKey: booking.dateKey,
+    shift: booking.shift,
+    doctorName: booking.doctorName,
+    trackUrl: booking.trackUrl,
+    paymentEnabled: true,
+    autoSent: booking.autoSent,
+    invoiceId: null,
+    invoiceNo: null,
+    amountPaid: 0,
+    paymentMethod: '',
+    paymentRef: '',
+    invoiceUrl: null,
+    whatsappUrl: '',
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
@@ -39,31 +62,19 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Payment session not found' }, { status: 404 });
     }
 
-    if (intent.status === 'CONFIRMED' && intent.queueTokenId) {
-      const booking = await getSettledBookingByTokenId(
-        intent.queueTokenId,
-        resolvePublicBaseUrl(req.nextUrl.origin)
-      );
-      return NextResponse.json({
-        intent: {
-          id: intent.id,
-          status: intent.status,
-          providerRef: intent.providerRef,
-          utr: intent.utr,
-        },
-        booking,
-      });
-    }
+    const booking =
+      intent.status === 'CONFIRMED' && intent.queueTokenId
+        ? minimalBooking(
+            await getSettledBookingByTokenId(
+              intent.queueTokenId,
+              resolvePublicBaseUrl(req.nextUrl.origin)
+            )
+          )
+        : null;
 
     return NextResponse.json({
-      intent: {
-        id: intent.id,
-        status: intent.status,
-        providerRef: intent.providerRef,
-        utr: intent.utr,
-        expiresAt: intent.expiresAt,
-      },
-      booking: null,
+      intent: { id: intent.id, status: intent.status, expiresAt: intent.expiresAt },
+      booking,
     });
   } catch (err) {
     return apiError(err);
@@ -115,7 +126,9 @@ export async function POST(req: NextRequest) {
       }
       const booking =
         existing.status === 'CONFIRMED' && existing.queueTokenId
-          ? await getSettledBookingByTokenId(existing.queueTokenId, resolvePublicBaseUrl(req.nextUrl.origin))
+          ? minimalBooking(
+              await getSettledBookingByTokenId(existing.queueTokenId, resolvePublicBaseUrl(req.nextUrl.origin))
+            )
           : null;
       return NextResponse.json(
         {
@@ -130,6 +143,18 @@ export async function POST(req: NextRequest) {
           booking,
         },
         { status: 200 }
+      );
+    }
+
+    const phoneRl = await checkSharedRateLimit(
+      `pay-intent-phone:${clinic.id}:${d.patientPhone.replace(/\D/g, '').slice(-10)}`,
+      3,
+      60 * 60_000
+    );
+    if (!phoneRl.ok) {
+      return NextResponse.json(
+        { error: 'Too many checkout attempts for this mobile number. Please wait or call the clinic.' },
+        { status: 429, headers: { 'Retry-After': String(phoneRl.retryAfterSec) } }
       );
     }
 
