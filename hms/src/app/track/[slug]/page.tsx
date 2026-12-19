@@ -38,6 +38,12 @@ export default function PublicTrackPage() {
 
   useQueueStream({ slug, queryKey: ['public-queue'] });
 
+  // The patient screen is the one that has to feel live. SSE (above) only reaches
+  // pages served by the same server instance, so this poll is what actually carries
+  // the update across instances. 1s keeps a desk action visible on the patient phone
+  // in about a second; the tab stops polling while it is in the background.
+  const PATIENT_POLL_MS = 1000;
+
   const { data, isLoading, error } = useQuery<PublicQueueData>({
     queryKey: ['public-queue', slug, dt, shift],
     queryFn: async () => {
@@ -48,7 +54,9 @@ export default function PublicTrackPage() {
       return res.json();
     },
     retry: false,
-    refetchInterval: (query) => (query.state.error ? false : 4000),
+    refetchInterval: (query) => (query.state.error ? false : PATIENT_POLL_MS),
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 
   if (isLoading) {

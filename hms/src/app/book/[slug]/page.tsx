@@ -130,7 +130,8 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
       return res.json();
     },
     retry: false,
-    refetchInterval: (query) => (query.state.error ? false : 4000),
+    refetchInterval: (query) => (query.state.error ? false : 2000),
+    refetchIntervalInBackground: false,
   });
 
   const brandColor = data?.clinic?.brandColor || '#0075de';
