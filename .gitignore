@@ -1,9 +1,14 @@
 .wrangler/
 node_modules/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 .env
 .env.*
 !.env.example
+*.pem
 .next/
 out/
 dist/
@@ -13,5 +18,6 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 .whatsapp-auth/
+backup-*.json
 .DS_Store
 2026-12-18-fast-queue-and-hold-calling.md

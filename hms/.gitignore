@@ -22,7 +22,11 @@ yarn-error.log*
 
 # env files (keep .env.example)
 .env
-.env*.local
+.env.*
+!.env.example
+
+# database backups
+backup-*.json
 
 # typescript
 *.tsbuildinfo
