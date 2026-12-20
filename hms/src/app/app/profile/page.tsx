@@ -25,9 +25,16 @@ interface ProfileData {
   };
 }
 
+const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  CLINIC_ADMIN: 'Clinic Admin',
+  DOCTOR: 'Doctor',
+  RECEPTIONIST: 'Receptionist',
+};
+
 export default function ProfilePage() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery<ProfileData>({
+  const { data, isLoading, isError, error, refetch } = useQuery<ProfileData>({
     queryKey: ['my-profile'],
     queryFn: () => fetchJson('/api/profile'),
   });
@@ -81,17 +88,26 @@ export default function ProfilePage() {
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-[#ffffff]">
-            <UserCog className="h-5 w-5 text-[#0075de]" aria-hidden="true" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-black/[0.08] bg-[var(--color-pure-white)]">
+            <UserCog className="h-5 w-5 text-[var(--color-notion-blue)]" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[#111111]">My Profile</h1>
-            <p className="text-[14px] text-[#615d59]">Manage your personal and clinic details</p>
+            <h1 className="text-[28px] font-bold tracking-[-0.02em] text-[var(--color-charcoal)]">My Profile</h1>
+            <p className="text-[14px] text-[var(--color-graphite)]">Manage your personal and clinic details</p>
           </div>
         </div>
 
         <Card surface="white" className="p-6">
-          {isLoading ? (
+          {isError ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <p className="text-[14px] text-red-700">
+                {error instanceof Error ? error.message : 'Unable to load your profile.'}
+              </p>
+              <Button size="sm" variant="subtle" onClick={() => refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : isLoading ? (
             <div className="space-y-4">
               <Skeleton className="h-11 w-full" />
               <Skeleton className="h-11 w-full" />
@@ -111,8 +127,8 @@ export default function ProfilePage() {
                   <Input value={data?.profile.email ?? ''} disabled />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-[#111111]">Role (read-only)</label>
-                  <Input value={data?.profile.role ?? ''} disabled />
+                  <label className="block text-[13px] font-medium text-[var(--color-charcoal)]">Role (read-only)</label>
+                  <Input value={ROLE_LABELS[data?.profile.role ?? ''] ?? data?.profile.role ?? ''} disabled />
                 </div>
               </div>
 
@@ -150,7 +166,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-[13px] font-medium text-[#111111]">Clinic Timings</label>
+                    <label className="block text-[13px] font-medium text-[var(--color-charcoal)]">Clinic Timings (single-doctor clinics)</label>
                     <Input value={opdHours} onChange={(e) => setOpdHours(e.target.value)} placeholder="9:30 AM - 1:30 PM · 5:30 PM - 8:30 PM" />
                   </div>
                 </>

@@ -69,9 +69,9 @@ export function DoctorStatusControl({
                   })
                 }
                 className={cn(
-                  'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-[transform,colors,border-color] active:scale-[0.98]',
+                  'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.97]',
                   active
-                    ? 'border-[var(--color-notion-blue)] bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
+                    ? 'border-[var(--color-notion-blue)] bg-[var(--color-sky-tint)] text-[#005fb8] font-semibold'
                     : 'border-black/[0.08] bg-[var(--color-paper-warmth)] text-[var(--color-graphite)] hover:bg-black/[0.04]'
                 )}
               >
@@ -103,7 +103,7 @@ export function DoctorStatusControl({
                   doctorStatusNote: s,
                 });
               }}
-              className="rounded-full border border-black/[0.08] bg-[var(--color-paper-warmth)] px-2.5 py-1 text-[11px] text-[var(--color-graphite)] transition-colors hover:border-[var(--color-notion-blue)]/40 hover:text-[var(--color-ink-black)]"
+              className="min-h-[36px] rounded-full border border-black/[0.08] bg-[var(--color-paper-warmth)] px-3 py-1.5 text-[12px] text-[var(--color-graphite)] transition-colors hover:border-[var(--color-notion-blue)]/40 hover:text-[var(--color-ink-black)]"
             >
               {s}
             </button>
@@ -126,10 +126,10 @@ export function DoctorStatusControl({
             onChange={(e) => setNote(e.target.value)}
             maxLength={180}
             placeholder="Optional patient-facing note (e.g. Week off today, Surgery until 4 PM)..."
-            className="h-9 flex-1 text-[13px]"
+            className="flex-1"
           />
-          <Button type="submit" size="sm" variant="outline" disabled={pending} className="h-9 px-3">
-            <Check className="h-3.5 w-3.5" />
+          <Button type="submit" size="sm" variant="outline" disabled={pending} className="shrink-0 px-3.5">
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Save Note
           </Button>
         </form>

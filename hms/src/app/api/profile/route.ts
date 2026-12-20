@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { isClinicPaused, isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { requireSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
@@ -54,6 +54,19 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
     const phone = d.phone ? normalizePhone10(d.phone) : '';
 
+    if (sessionUser.role !== 'SUPER_ADMIN' && sessionUser.clinicId) {
+      const clinic = await db.clinic.findUnique({
+        where: { id: sessionUser.clinicId },
+        select: { status: true, renewsAt: true, graceDays: true },
+      });
+      if (!clinic || isClinicPaused(clinic)) {
+        return NextResponse.json(
+          { error: 'Subscription paused or grace period expired' },
+          { status: 402 }
+        );
+      }
+    }
+
     const updated = await db.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: sessionUser.id },
@@ -71,10 +84,15 @@ export async function PATCH(req: NextRequest) {
           },
         });
         if (d.opdHours !== undefined && sessionUser.clinicId) {
-          await tx.clinic.update({
-            where: { id: sessionUser.clinicId },
-            data: { opdHours: d.opdHours },
+          const activeDoctorCount = await tx.doctor.count({
+            where: { clinicId: sessionUser.clinicId, isActive: true },
           });
+          if (activeDoctorCount <= 1) {
+            await tx.clinic.update({
+              where: { id: sessionUser.clinicId },
+              data: { opdHours: d.opdHours },
+            });
+          }
         }
       }
       return user;

@@ -1,36 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { normalizePhone10 } from '@/lib/domain';
+import { isCloudApiEnabled, isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
+import { checkSharedRateLimit } from '@/lib/rate-limit';
 
 const sendSchema = z.object({
   tokenId: z.string().optional(),
-  phone: z.string().min(10),
-  patientName: z.string().min(1),
-  tokenNumber: z.number().int().optional(),
-  trackingUrl: z.string().optional(),
-  invoiceUrl: z.string().optional(),
+  phone: z.string().min(10).max(20),
+  patientName: z.string().trim().min(1).max(80),
+  tokenNumber: z.number().int().positive().optional(),
+  trackingUrl: z.string().url().optional(),
+  invoiceUrl: z.string().url().optional(),
 });
 
 export async function POST(req: NextRequest) {
   try {
     const { clinicId } = await requireTenantSession('OPD_QUEUE', 'canCreate');
+    const rl = await checkSharedRateLimit(`wa-send:${clinicId}`, 30, 60_000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: 'Too many WhatsApp messages sent. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const parsed = sendSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid WhatsApp message request.' }, { status: 400 });
     }
 
     const { tokenId, phone, patientName, tokenNumber, trackingUrl, invoiceUrl } = parsed.data;
     const digits = normalizePhone10(phone);
+    if (!isValidPhone10(digits)) {
+      return NextResponse.json({ error: 'Enter a valid 10-digit Indian mobile number.' }, { status: 400 });
+    }
 
     const clinic = await db.clinic.findUnique({
       where: { id: clinicId },
-      select: { name: true, countryCode: true, whatsappCloudApiEnabled: true },
+      select: { name: true, countryCode: true, plan: true, whatsappCloudApiEnabled: true },
     });
 
-    const countryCode = clinic?.countryCode || '91';
+    const countryCode = (clinic?.countryCode || '91').replace(/\D/g, '') || '91';
     const fullPhone = `${countryCode}${digits}`;
     const tokenText = tokenNumber ? `Token #${String(tokenNumber).padStart(3, '0')}` : 'your appointment';
     const message = [
@@ -40,16 +52,17 @@ export async function POST(req: NextRequest) {
     ]
       .filter(Boolean)
       .join('\n');
+    const whatsappUrl = `https://wa.me/${fullPhone}?text=${encodeURIComponent(message)}`;
 
     let status: 'SENT' | 'FAILED' | 'PENDING' = 'PENDING';
     let errorMsg: string | null = null;
 
-    const metaPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const metaToken = process.env.WHATSAPP_ACCESS_TOKEN;
-    const bridgeUrl = (process.env.WHATSAPP_WEBHOOK_URL || '').trim();
-    const bridgeSecret = (process.env.WHATSAPP_WEBHOOK_SECRET || '').trim();
+    // Canonical Meta Cloud API env vars matching src/lib/whatsapp.ts
+    const metaPhoneId = process.env.WHATSAPP_PHONE_ID?.trim();
+    const metaToken = process.env.WHATSAPP_TOKEN?.trim();
+    const cloudEnabled = isCloudApiEnabled(clinic);
 
-    if (clinic?.whatsappCloudApiEnabled && metaPhoneId && metaToken) {
+    if (cloudEnabled && metaPhoneId && metaToken) {
       try {
         const res = await fetch(`https://graph.facebook.com/v20.0/${metaPhoneId}/messages`, {
           method: 'POST',
@@ -57,11 +70,12 @@ export async function POST(req: NextRequest) {
             Authorization: `Bearer ${metaToken}`,
             'Content-Type': 'application/json',
           },
+          signal: AbortSignal.timeout(10_000),
           body: JSON.stringify({
             messaging_product: 'whatsapp',
             to: fullPhone,
             type: 'text',
-            text: { body: message },
+            text: { preview_url: true, body: message },
           }),
         });
         if (res.ok) {
@@ -75,31 +89,11 @@ export async function POST(req: NextRequest) {
         status = 'FAILED';
         errorMsg = err instanceof Error ? err.message : 'Meta Cloud API request failed';
       }
-    } else if (bridgeUrl) {
-      try {
-        const baseUrl = new URL(bridgeUrl);
-        const res = await fetch(`${baseUrl.protocol}//${baseUrl.host}/send`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(bridgeSecret ? { 'x-webhook-secret': bridgeSecret } : {}),
-          },
-          body: JSON.stringify({ phone: fullPhone, message }),
-        });
-        if (res.ok) {
-          status = 'SENT';
-        } else {
-          const errBody = await res.json().catch(() => null);
-          status = 'FAILED';
-          errorMsg = errBody?.error || `WhatsApp bridge error (${res.status})`;
-        }
-      } catch (err) {
-        status = 'FAILED';
-        errorMsg = err instanceof Error ? err.message : 'WhatsApp bridge unreachable';
-      }
     } else {
       status = 'PENDING';
-      errorMsg = 'WhatsApp Cloud API or Bridge not configured';
+      errorMsg = cloudEnabled
+        ? 'Meta Cloud API credentials (WHATSAPP_TOKEN / WHATSAPP_PHONE_ID) are not configured.'
+        : 'Automated WhatsApp sending is only enabled for Ultra plans. Use the wa.me link instead.';
     }
 
     if (tokenId) {
@@ -109,7 +103,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ status, error: errorMsg });
+    return NextResponse.json({ status, error: errorMsg, whatsappUrl });
   } catch (err) {
     return apiError(err);
   }

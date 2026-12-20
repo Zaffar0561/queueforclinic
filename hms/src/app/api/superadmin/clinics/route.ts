@@ -470,7 +470,7 @@ export async function PATCH(req: NextRequest) {
         hospitalName: clinic.name,
         hospitalSlug: clinic.slug,
         temporaryPassword: recPw,
-        loginUrl: `${req.nextUrl.origin}/login`,
+        loginUrl: `${resolvePublicBaseUrl(req.nextUrl.origin)}/login`,
       });
     }
 
@@ -546,7 +546,7 @@ export async function PATCH(req: NextRequest) {
           role: targetUser.role,
           hospitalName: clinic.name,
           hospitalSlug: clinic.slug,
-          loginUrl: `${req.nextUrl.origin}/login`,
+          loginUrl: `${resolvePublicBaseUrl(req.nextUrl.origin)}/login`,
           isEmailUpdate: true,
         });
       }
@@ -615,14 +615,26 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    await requireSuperAdmin();
+    const admin = await requireSuperAdmin();
     const email = (req.nextUrl.searchParams.get('email') || '').trim().toLowerCase();
     if (email) {
       const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, include: { clinic: { select: { id: true, name: true, slug: true } } } });
       if (!user) return NextResponse.json({ deleted: false, email, reason: 'not found' });
       if (user.role === 'SUPER_ADMIN') return NextResponse.json({ error: 'Cannot delete superadmin' }, { status: 400 });
       const info = { email: user.email, name: user.name, role: user.role, clinic: user.clinic };
-      await db.user.delete({ where: { id: user.id } });
+      await db.$transaction(async (tx) => {
+        await tx.user.delete({ where: { id: user.id } });
+        await tx.auditLog.create({
+          data: {
+            clinicId: user.clinic?.id ?? null,
+            userId: admin.id,
+            action: 'USER_DELETED',
+            entityType: 'User',
+            entityId: user.id,
+            metadata: { email: user.email, role: user.role },
+          },
+        });
+      });
       return NextResponse.json({ deleted: true, ...info });
     }
     const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
@@ -633,6 +645,16 @@ export async function DELETE(req: NextRequest) {
       await tx.queueToken.deleteMany({ where: { clinicId } });
       await tx.patient.deleteMany({ where: { clinicId } });
       await tx.clinic.delete({ where: { id: clinicId } });
+      await tx.auditLog.create({
+        data: {
+          clinicId: null,
+          userId: admin.id,
+          action: 'CLINIC_DELETED',
+          entityType: 'Clinic',
+          entityId: clinicId,
+          metadata: {},
+        },
+      });
     });
     return NextResponse.json({ deleted: true });
   } catch (err) {

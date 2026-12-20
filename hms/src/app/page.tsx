@@ -43,7 +43,7 @@ export default function HomePage() {
             </div>
 
             <h1 className="text-[42px] font-semibold leading-[1.05] tracking-[-0.035em] text-[var(--color-ink-black)] sm:text-[58px]">
-              Seamless care, from arrival to consultation.
+              Calm queue care, from arrival to consultation.
             </h1>
 
             <p className="mx-auto max-w-[440px] text-[17px] leading-[1.6] text-[var(--color-graphite)] lg:mx-0">
@@ -108,6 +108,10 @@ export default function HomePage() {
       {/* Minimal Quiet Footer */}
       <footer className="border-t border-black/[0.06] py-5 text-center text-[12px] text-[var(--color-stone)]">
         QueueForClinic · Modern Clinic Workspace
+        {' · '}
+        <Link href="/privacy" className="underline hover:text-[var(--color-charcoal)]">Privacy</Link>
+        {' · '}
+        <Link href="/terms" className="underline hover:text-[var(--color-charcoal)]">Terms</Link>
       </footer>
     </div>
   );

@@ -108,7 +108,10 @@ export default function PatientsPage() {
           allergies,
         }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not save patient record');
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -232,6 +235,7 @@ export default function PatientsPage() {
                   <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="oldest">Oldest First</SelectItem>
                   <SelectItem value="name">Name (A–Z)</SelectItem>
+                  <SelectItem value="age">Age (Low–High)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -316,8 +320,11 @@ export default function PatientsPage() {
                               variant="subtle"
                               size="sm"
                               aria-label={`Delete ${p.name}`}
-                              onClick={() => setConfirmDeleteId(isConfirming ? null : p.id)}
-                              className="h-8 px-2.5 text-[var(--color-vermillion)] hover:bg-[#e32d14]/10"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteId(isConfirming ? null : p.id);
+                              }}
+                              className="min-h-[44px] min-w-[44px] px-2.5 text-[var(--color-vermillion)] hover:bg-[#e32d14]/10"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -329,7 +336,7 @@ export default function PatientsPage() {
                           <TableCell colSpan={5} className="py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                               <span className="font-medium text-[var(--color-charcoal)]">
-                                Delete <strong>{p.name}</strong> ({p.mrn}) and their visit history?
+                                Delete <strong>{p.name}</strong> ({p.mrn})? Only patients with no visit or billing records can be deleted.
                               </span>
                               <div className="flex items-center gap-2">
                                 <Button
@@ -429,7 +436,7 @@ export default function PatientsPage() {
                     <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                     Resend WhatsApp
                   </Button>
-                  <Link href="/app/billing" className="inline-flex items-center rounded-[8px] border border-black/15 px-3 py-1.5 text-[13px] font-medium hover:bg-[#f6f5f4]">
+                  <Link href="/app/billing" className="inline-flex min-h-[44px] items-center rounded-[8px] border border-black/15 px-3.5 py-2 text-[14px] font-medium hover:bg-[var(--color-paper-warmth)]">
                     New Bill
                   </Link>
                   <Button

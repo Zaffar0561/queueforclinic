@@ -340,23 +340,6 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   // e.g. ::ffff:a9fe:a9fe = 169.254.169.254, and plain public IPs).
   if (host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return true;
   if (PRIVATE_IPV4_RE.test(host)) return true;
-  // Block IPv6 link-local (fe80::/10), unique-local (fc00::/7), and IPv4-mapped loopback/private
-  if (host.includes(':')) {
-    if (
-      host.startsWith('fe8') ||
-      host.startsWith('fe9') ||
-      host.startsWith('fea') ||
-      host.startsWith('feb') ||
-      host.startsWith('fc') ||
-      host.startsWith('fd') ||
-      host.startsWith('::ffff:127.') ||
-      host.startsWith('::ffff:10.') ||
-      host.startsWith('::ffff:169.254.') ||
-      host.startsWith('::ffff:192.168.')
-    ) {
-      return true;
-    }
-  }
   return false;
 }
 

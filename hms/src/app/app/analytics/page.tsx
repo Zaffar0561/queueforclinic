@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, BarChart3, Clock, CreditCard, TrendingUp } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,7 +38,7 @@ export default function AnalyticsPage() {
   const [days, setDays] = useState<7 | 14 | 30>(7);
   useQueueStream({ queryKey: ['clinic-analytics'] });
 
-  const { data, isLoading } = useQuery<AnalyticsResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<AnalyticsResponse>({
     queryKey: ['clinic-analytics', days],
     queryFn: async () => {
       const res = await fetch(`/api/analytics?days=${days}`);
@@ -77,7 +78,7 @@ export default function AnalyticsPage() {
                 key={d}
                 type="button"
                 onClick={() => setDays(d)}
-                className={`rounded-[7px] px-3 py-1.5 text-[13px] font-medium transition cursor-pointer ${
+                className={`min-h-[44px] rounded-[7px] px-3.5 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
                   days === d
                     ? 'bg-[var(--color-notion-blue)] text-white'
                     : 'text-[var(--color-graphite)] hover:text-[var(--color-ink-black)]'
@@ -90,6 +91,16 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Summary KPI Row */}
+        {isError ? (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <p className="text-[14px] text-red-700">
+              {error instanceof Error ? error.message : 'Unable to load analytics.'}
+            </p>
+            <Button size="sm" variant="subtle" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Card>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading ? (
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-[12px]" />)

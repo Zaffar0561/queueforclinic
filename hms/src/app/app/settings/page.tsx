@@ -311,12 +311,24 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
+                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[var(--color-graphite)]">UPI ID (for invoice QR, optional)</label>
+                  <Input
+                    id="clinic-upi"
+                    value={clinicForm.upiId}
+                    onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.trim() })}
+                    placeholder="clinic@upi"
+                  />
+                  {clinicForm.upiId && !isValidUpiId(clinicForm.upiId) && (
+                    <p className="mt-1 text-[12px] font-medium text-[#b42318]">Enter a valid UPI ID (e.g. clinic@upi).</p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[var(--color-graphite)]">OPD Hours</label>
                   <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
                 </div>
                 {isClinicAdmin && (
                   <div className="flex items-center gap-3 pt-1">
-                    <Button type="submit" disabled={patch.isPending}>
+                    <Button type="submit" disabled={patch.isPending || Boolean(clinicForm.upiId && !isValidUpiId(clinicForm.upiId))}>
                       {patch.isPending ? 'Saving…' : 'Save Profile'}
                     </Button>
                     {profileSaved && (

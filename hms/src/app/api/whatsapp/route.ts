@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { padToken } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
+import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
 import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { fmtWait, parseInboundWhatsApp, verifyMetaSignature } from '@/lib/whatsapp';
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
     });
     emitClinicEvent(clinic.id, 'queue_updated');
 
-    const trackUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/track/${clinic.slug}?dt=${dateKey}&t=${token.tokenNumber}`;
+    const trackUrl = `${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')}/track/${clinic.slug}?token=${token.tokenNumber}&dt=${encodeURIComponent(dateKey)}&shift=${encodeURIComponent(token.shift)}`;
     const replyText = [
       `Token ${padToken(token.tokenNumber)} confirmed for ${clinic.name}.`,
       `Estimated wait: ${fmtWait(clinic.doctors[0].defaultMins)}.`,
@@ -85,7 +86,6 @@ export async function POST(req: NextRequest) {
       replyPreview: replyText,
     });
   } catch (err) {
-    console.error(err);
-    return NextResponse.json({ ok: false }, { status: 500 });
+    return apiError(err);
   }
 }

@@ -34,13 +34,6 @@ interface DoctorQueueResponse {
   }>;
 }
 
-const DOC_STATES = [
-  { value: 'in', label: 'In OPD' },
-  { value: 'break', label: 'Break' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'out', label: 'Out' },
-] as const;
-
 export default function DoctorOpdConsolePage() {
   const qc = useQueryClient();
   const { can } = usePermissions();
@@ -193,8 +186,8 @@ export default function DoctorOpdConsolePage() {
                 <button
                   key={s}
                   onClick={() => setShift(s)}
-                  className={`rounded-[7px] px-3 py-1.5 text-[13px] font-medium transition ${
-                    shift === s ? 'bg-[#0075de] text-white' : 'text-[#615d59]'
+                  className={`min-h-[44px] rounded-[7px] px-3.5 py-2 text-[13px] font-medium transition-colors ${
+                    shift === s ? 'bg-[var(--color-notion-blue)] text-white' : 'text-[var(--color-graphite)]'
                   }`}
                 >
                   {s}

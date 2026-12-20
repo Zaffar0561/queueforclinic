@@ -7,9 +7,9 @@
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
-  --color-stone: #757575;
-  --color-graphite: #615d59;
-  --color-slate: #696969;
+  --color-stone: #5f5c58;
+  --color-graphite: #54504c;
+  --color-slate: #5f5c58;
   --color-sky-tint: #e6f3fe;
   --color-marigold: #ffb110;
   --color-coral: #f64932;
@@ -31,8 +31,8 @@
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
-  --color-stone: #757575;
-  --color-graphite: #615d59;
+  --color-stone: #5f5c58;
+  --color-graphite: #54504c;
   --color-sky-tint: #e6f3fe;
   --color-marigold: #ffb110;
   --color-vermillion: #e32d14;
@@ -50,6 +50,21 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
 }
 
 button:not(:disabled),
@@ -173,7 +188,6 @@ select:not(:disabled) {
     rgba(255, 255, 255, 0) 100%
   );
   animation: shimmer-sweep 1.45s cubic-bezier(0.23, 1, 0.32, 1) infinite;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {

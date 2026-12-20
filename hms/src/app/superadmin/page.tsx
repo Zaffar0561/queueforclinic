@@ -343,7 +343,7 @@ export default function SuperAdminPage() {
                           ) : (
                             <div
                               className="flex h-9 w-9 items-center justify-center rounded-lg text-white"
-                              style={{ backgroundColor: c.brandColor || '#0075de' }}
+                              style={{ backgroundColor: c.brandColor || 'var(--color-notion-blue)' }}
                             >
                               <Building2 className="h-4 w-4" />
                             </div>

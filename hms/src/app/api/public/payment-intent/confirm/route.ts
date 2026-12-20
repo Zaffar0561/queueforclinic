@@ -57,7 +57,30 @@ export async function POST(req: NextRequest) {
       verifiedByGateway: false,
     });
 
-    return NextResponse.json(result.booking, { status: result.alreadySettled ? 200 : 201 });
+    if (result.alreadySettled) {
+      // Prevent leaking invoice URL, WhatsApp link, or payment ref via replay of an intentId
+      return NextResponse.json(
+        {
+          tokenNumber: result.booking.tokenNumber,
+          dateKey: result.booking.dateKey,
+          shift: result.booking.shift,
+          doctorName: result.booking.doctorName,
+          trackUrl: result.booking.trackUrl,
+          paymentEnabled: true,
+          autoSent: result.booking.autoSent,
+          invoiceId: null,
+          invoiceNo: null,
+          amountPaid: 0,
+          paymentMethod: '',
+          paymentRef: '',
+          invoiceUrl: null,
+          whatsappUrl: '',
+        },
+        { status: 200 }
+      );
+    }
+
+    return NextResponse.json(result.booking, { status: 201 });
   } catch (err) {
     return apiError(err);
   }

@@ -8,6 +8,7 @@ import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 const patchSettingsSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -188,7 +189,7 @@ export async function PATCH(req: NextRequest) {
         hospitalName: clinic.name,
         hospitalSlug: clinic.slug,
         temporaryPassword: d.password,
-        loginUrl: `${req.nextUrl.origin}/login`,
+        loginUrl: `${resolvePublicBaseUrl(req.nextUrl.origin)}/login`,
         ...(d.role === 'DOCTOR' ? { plan: clinic.plan, renewsAt: clinic.renewsAt } : {}),
       });
 

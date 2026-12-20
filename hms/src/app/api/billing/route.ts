@@ -73,14 +73,20 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canCreate');
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canCreate');
     const parsed = createInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
     const d = parsed.data;
     const subtotal = d.items.reduce((acc, i) => acc + i.qty * i.rate, 0);
-    const total = Math.max(0, subtotal - d.discount);
+    if (d.discount > subtotal) {
+      return NextResponse.json(
+        { error: 'Discount cannot exceed the invoice subtotal.' },
+        { status: 400 }
+      );
+    }
+    const total = subtotal - d.discount;
     const isPaid = Boolean(d.markPaid && d.paymentMethod);
 
     const invoice = await db.$transaction(async (tx) => {
@@ -95,7 +101,7 @@ export async function POST(req: NextRequest) {
       const dateKey = todayKey(clinic.timezone);
       const invoiceNo = await nextClinicInvoiceNo(tx, clinicId, clinic.name, dateKey, patient.mrn);
 
-      return tx.invoice.create({
+      const created = await tx.invoice.create({
         data: {
           clinicId,
           patientId: d.patientId,
@@ -109,6 +115,19 @@ export async function POST(req: NextRequest) {
           paidAt: isPaid ? new Date() : null,
         },
       });
+
+      await tx.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: 'INVOICE_CREATED',
+          entityType: 'Invoice',
+          entityId: created.id,
+          metadata: { total, status: created.status, paymentMethod: created.paymentMethod },
+        },
+      });
+
+      return created;
     });
 
     emitClinicEvent(clinicId, 'billing_updated');

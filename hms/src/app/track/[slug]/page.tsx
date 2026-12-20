@@ -17,8 +17,8 @@ import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
-  doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
-  activeDoctor: { id: string; name: string; specialty: string; doctorState: string } | null;
+  doctors: Array<{ id: string; name: string; specialty: string; doctorState: string; doctorStatusNote?: string | null }>;
+  activeDoctor: { id: string; name: string; specialty: string; doctorState: string; doctorStatusNote?: string | null } | null;
   dateKey: string;
   servingToken: number | null;
   waitingCount: number;
@@ -26,6 +26,16 @@ interface PublicQueueData {
   avgWaitMin: number;
   tokens: Array<{ t: number; s: string }>;
 }
+
+const DOCTOR_STATE_LABELS: Record<string, string> = {
+  break: 'Doctor is on a short break',
+  surgery: 'Doctor is in surgery / procedure',
+  week_off: 'Doctor is on week off today',
+  no_consultation: 'No consultation today',
+  paused: 'OPD is temporarily paused',
+  away: 'Doctor is currently away',
+  out: 'Doctor is currently out of OPD',
+};
 
 export default function PublicTrackPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -120,9 +130,10 @@ export default function PublicTrackPage() {
           </div>
 
           {data.clinic.phone ? (
-            <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
-              <Phone className="h-4 w-4" />
-              Call Reception
+            <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'sm', className: 'shrink-0' })}>
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              <span className="sm:hidden">Call</span>
+              <span className="hidden sm:inline">Call Reception</span>
             </a>
           ) : null}
         </div>
@@ -137,7 +148,7 @@ export default function PublicTrackPage() {
                 key={s}
                 type="button"
                 onClick={() => setShift(s)}
-                className={`rounded-[7px] px-3.5 py-1.5 text-[13px] font-medium transition cursor-pointer ${
+                className={`min-h-[44px] rounded-[7px] px-3.5 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
                   shift === s
                     ? 'bg-[var(--color-notion-blue)] text-white'
                     : 'text-[var(--color-graphite)] hover:text-[var(--color-ink-black)]'
@@ -153,6 +164,24 @@ export default function PublicTrackPage() {
             Live Sync
           </span>
         </div>
+
+        {/* Doctor Availability Notice */}
+        {data.activeDoctor && (data.activeDoctor.doctorState !== 'in' || data.activeDoctor.doctorStatusNote) && (
+          <Card
+            surface="white"
+            role="status"
+            className="animate-reveal-mask border border-[#e89d01]/35 bg-[#ffb110]/12 px-4 py-3.5"
+          >
+            <p className="text-[13px] font-semibold text-[var(--color-ink-black)]">
+              {DOCTOR_STATE_LABELS[data.activeDoctor.doctorState] ?? 'OPD status update'}
+            </p>
+            {data.activeDoctor.doctorStatusNote && (
+              <p className="mt-0.5 text-[13px] text-[var(--color-graphite)]">
+                {data.activeDoctor.doctorStatusNote}
+              </p>
+            )}
+          </Card>
+        )}
 
         {/* Hero Live Queue Card */}
         <Card surface="white" className="animate-reveal-mask overflow-hidden p-0">
@@ -206,20 +235,27 @@ export default function PublicTrackPage() {
         </Card>
 
         {/* Your Token Spotlight */}
-        {myToken > 0 && (
+        {myToken > 0 && (() => {
+          const myEntry = data.tokens.find((t) => t.t === myToken);
+          const isServing = data.servingToken === myToken;
+          const isSkipped = myEntry?.s === 'SKIPPED';
+          const isDone = myEntry?.s === 'DONE';
+          const isCancelled = myEntry?.s === 'CANCELLED';
+          const isNext = !isSkipped && !isDone && !isCancelled && data.servingToken && myToken - data.servingToken === 1;
+          return (
           <Card
             surface="white"
-            className={`animate-reveal-mask flex items-center justify-between p-5 ${
-              data.servingToken === myToken
+            className={`animate-reveal-mask flex items-center justify-between gap-3 p-5 ${
+              isServing
                 ? 'border-2 border-emerald-600 bg-emerald-500/5 animate-pulse-confirm'
-                : data.servingToken && myToken - data.servingToken === 1
+                : isNext || isSkipped
                 ? 'border-2 border-amber-500 bg-amber-500/5'
                 : ''
             }`}
           >
             <div className="flex items-center gap-3">
-              {data.servingToken === myToken && (
-                <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 text-emerald-700">
+              {isServing && (
+                <div className="flex h-11 w-11 items-center justify-center rounded-[10px] border border-emerald-500/20 bg-emerald-500/10 text-emerald-700">
                   <AnimatedIcon icon={BellRing} motion="pulse" className="h-5 w-5" aria-hidden="true" />
                 </div>
               )}
@@ -234,23 +270,34 @@ export default function PublicTrackPage() {
             </div>
             <Badge
               variant={
-                data.servingToken === myToken
+                isServing
                   ? 'success'
-                  : data.servingToken && myToken - data.servingToken === 1
+                  : isCancelled
+                  ? 'ember'
+                  : isDone
+                  ? 'neutral'
+                  : isNext || isSkipped
                   ? 'marigold'
                   : 'blue'
               }
             >
-              {data.servingToken === myToken
+              {isServing
                 ? 'Your Turn Now'
-                : data.servingToken && myToken - data.servingToken === 1
+                : isDone
+                ? 'Completed'
+                : isCancelled
+                ? 'Cancelled'
+                : isSkipped
+                ? 'On Hold'
+                : isNext
                 ? 'You Are Next'
                 : data.servingToken && myToken > data.servingToken
                 ? `${myToken - data.servingToken} ahead`
                 : data.dateKey}
             </Badge>
           </Card>
-        )}
+          );
+        })()}
 
         {/* Privacy-First Queue List (Hick's Law: Waiting Up Front, Completed Collapsed) */}
         <Card surface="white" className="space-y-4 p-5">
@@ -262,8 +309,8 @@ export default function PublicTrackPage() {
               {data.tokens.length > 0 && (
                 <Sheet>
                   <SheetTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]">
-                      <AnimatedIcon icon={CalendarDays} className="h-3.5 w-3.5" />
+                    <Button variant="outline" size="sm" className="gap-1.5 text-[13px]">
+                      <AnimatedIcon icon={CalendarDays} className="h-3.5 w-3.5" aria-hidden="true" />
                       Token Grid
                     </Button>
                   </SheetTrigger>

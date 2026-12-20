@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
       const unsubscribe = subscribeClinicEvents(clinic.id, (payload) => {
         try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: payload.type, ts: payload.ts })}\n\n`));
         } catch {
           // stream closed
         }

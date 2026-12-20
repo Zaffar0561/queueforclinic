@@ -8,7 +8,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      'min-h-[44px] w-full rounded-[8px] border border-black/15 bg-[#ffffff] px-3.5 text-[16px] text-[#111111] placeholder:text-[#757575] transition-colors focus:border-[#0075de] focus:outline-none disabled:bg-[#f6f5f4] disabled:opacity-60',
+      'min-h-[44px] w-full rounded-[8px] border border-black/15 bg-[var(--color-pure-white)] px-3.5 text-[16px] text-[var(--color-charcoal)] placeholder:text-[var(--color-stone)] transition-colors focus:border-[var(--color-notion-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-notion-blue)]/30 disabled:bg-[var(--color-paper-warmth)] disabled:opacity-60',
       className
     )}
     {...props}
@@ -23,7 +23,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'w-full rounded-[8px] border border-black/15 bg-[#ffffff] p-3.5 text-[16px] text-[#111111] placeholder:text-[#757575] transition-colors focus:border-[#0075de] focus:outline-none disabled:bg-[#f6f5f4] disabled:opacity-60',
+      'w-full rounded-[8px] border border-black/15 bg-[var(--color-pure-white)] p-3.5 text-[16px] text-[var(--color-charcoal)] placeholder:text-[var(--color-stone)] transition-colors focus:border-[var(--color-notion-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-notion-blue)]/30 disabled:bg-[var(--color-paper-warmth)] disabled:opacity-60',
       className
     )}
     {...props}

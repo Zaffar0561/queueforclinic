@@ -88,13 +88,6 @@ interface LastIssuedInfo {
   autoSent: boolean;
 }
 
-const DOC_STATES = [
-  { value: 'in', label: 'In OPD' },
-  { value: 'break', label: 'Break' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'out', label: 'Out' },
-] as const;
-
 export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');

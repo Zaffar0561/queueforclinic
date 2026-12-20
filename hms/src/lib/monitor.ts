@@ -7,6 +7,7 @@ export function reportError(err: unknown, context?: string) {
   fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(5_000),
     body: JSON.stringify({ text: `QueueForClinic error${context ? ` (${context})` : ''}: ${message}` }),
   }).catch(() => {});
 }

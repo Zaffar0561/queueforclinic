@@ -9,12 +9,12 @@ export function Badge({
   variant?: 'neutral' | 'blue' | 'ember' | 'dark' | 'success' | 'marigold';
 }) {
   const styles = {
-    neutral: 'bg-black/[0.06] text-[#111111]',
-    blue: 'bg-[#e6f3fe] text-[#0075de]',
-    ember: 'bg-[#e32d14]/10 text-[#e32d14]',
-    dark: 'bg-[#02093a] text-[#ffffff]',
-    success: 'bg-emerald-600/10 text-emerald-700',
-    marigold: 'bg-[#ffb110]/25 text-[#111111]',
+    neutral: 'bg-black/[0.06] text-[var(--color-charcoal)]',
+    blue: 'bg-[var(--color-sky-tint)] text-[#005fb8]',
+    ember: 'bg-[#e32d14]/10 text-[#b42318]',
+    dark: 'bg-[var(--color-midnight-ink)] text-white',
+    success: 'bg-emerald-600/10 text-emerald-800',
+    marigold: 'bg-[#ffb110]/25 text-[var(--color-charcoal)]',
   }[variant];
 
   return (

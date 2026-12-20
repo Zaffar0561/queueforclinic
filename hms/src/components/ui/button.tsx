@@ -15,9 +15,9 @@ export const buttonVariants = cva(
         danger: 'rounded-[8px] border border-[#e32d14]/35 bg-[#e32d14]/5 text-[#e32d14] hover:bg-[#e32d14]/10',
       },
       size: {
-        default: 'min-h-[52px] px-5 py-3 text-[16px] font-semibold leading-none',
+        default: 'min-h-[44px] px-5 py-2.5 text-[15px] font-semibold leading-none',
         sm: 'min-h-[44px] px-4 py-2 text-[14px] font-semibold leading-none',
-        lg: 'min-h-[48px] px-6 py-3 text-[15px] leading-none',
+        lg: 'min-h-[48px] px-6 py-3 text-[15px] font-semibold leading-none',
         icon: 'h-11 w-11 rounded-[8px]',
       },
     },

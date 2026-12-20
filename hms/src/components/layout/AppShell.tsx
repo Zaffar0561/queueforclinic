@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div className="flex min-h-[100dvh] bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
       <CommandPalette />
 
       {/* Desktop Left Sidebar */}
