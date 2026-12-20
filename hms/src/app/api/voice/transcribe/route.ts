@@ -69,7 +69,7 @@ async function extractPatientWithGroq(transcript: string): Promise<ParsedVoicePa
   const groqKey = process.env.GROQ_API_KEY?.trim();
   if (!groqKey || !transcript.trim()) return null;
 
-  const model = process.env.GROQ_EXTRACT_MODEL?.trim() || 'llama-3.1-8b-instant';
+  const model = process.env.GROQ_EXTRACT_MODEL?.trim() || 'qwen/qwen3.8-27b';
   try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -77,7 +77,7 @@ async function extractPatientWithGroq(transcript: string): Promise<ParsedVoicePa
         Authorization: `Bearer ${groqKey}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(4_500),
+      signal: AbortSignal.timeout(8_000),
       body: JSON.stringify({
         model,
         temperature: 0,
@@ -114,8 +114,13 @@ async function extractPatientWithGroq(transcript: string): Promise<ParsedVoicePa
     const ageNum = typeof raw.age === 'number' && Number.isInteger(raw.age) && raw.age >= 0 && raw.age <= 120
       ? raw.age
       : undefined;
-    const gender = raw.gender === 'Male' || raw.gender === 'Female' || raw.gender === 'Other'
-      ? raw.gender
+    const genderRaw = typeof raw.gender === 'string' ? raw.gender.trim().toLowerCase() : '';
+    const gender = genderRaw === 'male'
+      ? 'Male'
+      : genderRaw === 'female'
+      ? 'Female'
+      : genderRaw === 'other'
+      ? 'Other'
       : undefined;
 
     if (!name && !phone && ageNum === undefined && !gender) return null;
@@ -238,11 +243,11 @@ export async function POST(req: NextRequest) {
     const aiParsed = await extractPatientWithGroq(transcript);
     const parsed: ParsedVoicePatient = aiParsed
       ? {
-          name: aiParsed.name ?? deterministic.name,
-          phone: aiParsed.phone ?? deterministic.phone,
-          age: aiParsed.age ?? deterministic.age,
-          gender: aiParsed.gender ?? deterministic.gender,
-        }
+        name: aiParsed.name ?? deterministic.name,
+        phone: aiParsed.phone ?? deterministic.phone,
+        age: aiParsed.age ?? deterministic.age,
+        gender: aiParsed.gender ?? deterministic.gender,
+      }
       : deterministic;
 
     return NextResponse.json({
