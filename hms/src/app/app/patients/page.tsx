@@ -41,10 +41,13 @@ export default function PatientsPage() {
   const canCreatePatient = can('PATIENT_MASTER', 'canCreate');
   const canDeletePatient = can('PATIENT_MASTER', 'canDelete');
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
   const [openNew, setOpenNew] = useState(false);
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
+  const [gender, setGender] = useState('');
   const [age, setAge] = useState('');
+  const [bloodGroup, setBloodGroup] = useState('');
   const [allergies, setAllergies] = useState('');
   const [formError, setFormError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -62,26 +65,26 @@ export default function PatientsPage() {
       status: string;
       paymentMethod: string | null;
       createdAt?: string;
-      patient: { mrn: string; phone: string };
+      patient: { id?: string; mrn: string; phone: string };
     }>;
   }>({
     queryKey: ['patient-sheet-bills', selectedPatient?.id],
-    queryFn: () => fetchJson('/api/billing', { cache: 'no-store' }),
+    queryFn: () => fetchJson(`/api/billing?patientId=${encodeURIComponent(selectedPatient!.id)}&limit=100`, { cache: 'no-store' }),
     enabled: Boolean(selectedPatient),
   });
 
-  const patientBills = useMemo(() => {
-    if (!selectedPatient || !billingData?.invoices) return [];
-    return billingData.invoices.filter(
-      (inv) => inv.patient?.mrn === selectedPatient.mrn || inv.patient?.phone === selectedPatient.phone
-    );
-  }, [selectedPatient, billingData]);
+  const patientBills = billingData?.invoices ?? [];
 
   useQueueStream({ queryKey: ['patients'] });
 
-  const { data, isLoading, isError, error, refetch } = useQuery<{ patients: PatientRow[] }>({
-    queryKey: ['patients', q],
-    queryFn: () => fetchJson<{ patients: PatientRow[] }>(`/api/patients?q=${encodeURIComponent(q)}`),
+  const { data, isLoading, isError, error, refetch } = useQuery<{
+    patients: PatientRow[];
+    total?: number;
+    page?: number;
+    totalPages?: number;
+  }>({
+    queryKey: ['patients', q, page],
+    queryFn: () => fetchJson(`/api/patients?q=${encodeURIComponent(q)}&page=${page}&limit=50`),
     refetchInterval: 8000,
   });
 
@@ -104,7 +107,9 @@ export default function PatientsPage() {
         body: JSON.stringify({
           name: name.trim(),
           phone,
+          ...(gender ? { gender } : {}),
           age: parsedAge,
+          ...(bloodGroup ? { bloodGroup } : {}),
           allergies,
         }),
       });
@@ -118,7 +123,9 @@ export default function PatientsPage() {
       setOpenNew(false);
       setPhone('');
       setName('');
+      setGender('');
       setAge('');
+      setBloodGroup('');
       setAllergies('');
       setFormError('');
       qc.invalidateQueries({ queryKey: ['patients'] });
@@ -189,17 +196,23 @@ export default function PatientsPage() {
           <div>
             <p className="text-[13px] text-[#757575]">Healthcare · Patient Master Index</p>
             <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">
-              Patients <span className="text-[16px] font-medium text-[#615d59] tabular-nums">({filteredPatients.length} total)</span>
+              Patients{' '}
+              <span className="text-[16px] font-medium text-[var(--color-graphite)] tabular-nums">
+                ({data?.total ?? filteredPatients.length} total)
+              </span>
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#757575]" />
+              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[var(--color-stone)]" />
               <Input
                 className="pl-10"
                 placeholder="Search name, phone, MRN…"
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setPage(1);
+                }}
               />
             </div>
             {canCreatePatient && (
@@ -367,6 +380,21 @@ export default function PatientsPage() {
               </TableBody>
             </Table>
           )}
+          {(data?.totalPages ?? 1) > 1 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3 text-[13px] text-[var(--color-graphite)]">
+              <span className="tabular-nums">
+                Page {data?.page ?? page} of {data?.totalPages ?? 1} · {data?.total ?? 0} patients
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="subtle" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                  Previous
+                </Button>
+                <Button size="sm" variant="subtle" disabled={page >= (data?.totalPages ?? 1)} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
 
         <Sheet open={openNew} onOpenChange={setOpenNew}>
@@ -384,8 +412,22 @@ export default function PatientsPage() {
             >
               <PhoneInput autoFocus value={phone} onChange={setPhone} onPatientFound={handleFound} />
               <Input placeholder="Full Name" value={name} onChange={(e) => setName(e.target.value)} required />
-              <Input type="number" inputMode="numeric" min={0} max={120} placeholder="Age (optional)" value={age} onChange={(e) => setAge(e.target.value)} />
-              <Input placeholder="Known Allergies (optional)" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
+              <div className="grid grid-cols-2 gap-3">
+                <Select value={gender || 'UNSPECIFIED'} onValueChange={(v) => setGender(v === 'UNSPECIFIED' ? '' : v)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Gender (optional)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="UNSPECIFIED">Gender (optional)</SelectItem>
+                    <SelectItem value="Male">Male</SelectItem>
+                    <SelectItem value="Female">Female</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input type="number" inputMode="numeric" min={0} max={120} placeholder="Age (optional)" value={age} onChange={(e) => setAge(e.target.value)} />
+              </div>
+              <Input placeholder="Blood Group (optional, e.g. O+)" maxLength={10} value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
+              <Input placeholder="Known Allergies (optional)" maxLength={200} value={allergies} onChange={(e) => setAllergies(e.target.value)} />
               {formError && (
                 <p role="alert" className="rounded-[8px] bg-[#e32d14]/10 px-3 py-2 text-[13px] font-medium text-[var(--color-vermillion)]">
                   {formError}
@@ -445,12 +487,12 @@ export default function PatientsPage() {
                     variant="outline"
                     onClick={async () => {
                       try {
-                        const res = await fetch('/api/billing', { cache: 'no-store' });
-                        const d = await res.json();
-                        const inv = (d?.invoices ?? []).find(
-                          (i: { id: string; patient?: { mrn?: string; phone?: string } }) =>
-                            i.patient?.mrn === selectedPatient.mrn || i.patient?.phone === selectedPatient.phone
+                        const res = await fetch(
+                          `/api/billing?patientId=${encodeURIComponent(selectedPatient.id)}&limit=1`,
+                          { cache: 'no-store' }
                         );
+                        const d = await res.json();
+                        const inv = (d?.invoices ?? [])[0];
                         if (!inv) {
                           toast.error('No invoice found for this patient yet.');
                           return;

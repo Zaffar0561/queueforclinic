@@ -6,10 +6,14 @@ services:
     plan: free
     buildCommand: npm ci && npx prisma generate && npm run build
     startCommand: npm run start
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
       - key: DATABASE_URL_DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED

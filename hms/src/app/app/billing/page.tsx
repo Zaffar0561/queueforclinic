@@ -38,6 +38,11 @@ interface BillingResponse {
     patient: { name: string; phone: string; mrn: string };
     queueToken?: { tokenNumber: number; shift: string } | null;
   }>;
+  total?: number;
+  page?: number;
+  totalPages?: number;
+  totalRevenue?: number;
+  paidRevenue?: number;
 }
 
 export default function BillingPage() {
@@ -46,6 +51,7 @@ export default function BillingPage() {
   const canCreateBilling = can('OPD_BILLING', 'canCreate');
   const canUpdateBilling = can('OPD_BILLING', 'canUpdate');
   const [newOpen, setNewOpen] = useState(false);
+  const [page, setPage] = useState(1);
   const [phone, setPhone] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<LookedUpPatient | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -56,8 +62,8 @@ export default function BillingPage() {
   useQueueStream({ queryKey: ['billing'] });
 
   const { data, isLoading, isError, error, refetch } = useQuery<BillingResponse>({
-    queryKey: ['billing'],
-    queryFn: () => fetchJson<BillingResponse>('/api/billing', { cache: 'no-store' }),
+    queryKey: ['billing', page],
+    queryFn: () => fetchJson<BillingResponse>(`/api/billing?page=${page}&limit=50`, { cache: 'no-store' }),
     refetchInterval: 5000,
   });
 
@@ -121,8 +127,8 @@ export default function BillingPage() {
             </p>
             <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">
               OPD Billing &amp; PDF Invoices{' '}
-              <span className="text-[16px] font-medium text-[#615d59] tabular-nums">
-                ({(data?.invoices ?? []).length} total · ₹{(data?.invoices ?? []).reduce((s, i) => s + i.total, 0)})
+              <span className="text-[16px] font-medium text-[var(--color-graphite)] tabular-nums">
+                ({data?.total ?? (data?.invoices ?? []).length} total · ₹{data?.paidRevenue ?? 0} collected / ₹{data?.totalRevenue ?? (data?.invoices ?? []).reduce((s, i) => s + i.total, 0)})
               </span>
             </h1>
           </div>
@@ -282,6 +288,21 @@ export default function BillingPage() {
                 </Table>
               </div>
             </>
+          )}
+          {(data?.totalPages ?? 1) > 1 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3 text-[13px] text-[var(--color-graphite)]">
+              <span className="tabular-nums">
+                Page {data?.page ?? page} of {data?.totalPages ?? 1} · {data?.total ?? 0} invoices
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="subtle" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                  Previous
+                </Button>
+                <Button size="sm" variant="subtle" disabled={page >= (data?.totalPages ?? 1)} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
           )}
         </Card>
 

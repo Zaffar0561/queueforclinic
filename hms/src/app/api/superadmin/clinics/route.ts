@@ -10,6 +10,7 @@ import {
   formatOpdHoursFromShifts,
   isSafeLogoUrl,
   isValidPhone10,
+  isValidUpiId,
   normalizePhone10,
   MAX_LOGO_DATA_URI_LEN,
   MODULE_CATALOG,
@@ -59,7 +60,7 @@ const createClinicSchema = z.object({
     .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
     .optional(),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-  upiId: z.string().optional(),
+  upiId: z.string().trim().max(100).refine(isValidUpiId, 'Enter a valid UPI ID (e.g. clinic@upi)').optional(),
   enabledModules: z.array(z.nativeEnum(ModuleKey)).optional(),
   shiftTimings: z
     .object({
@@ -93,6 +94,8 @@ const patchClinicSchema = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   plan: z.nativeEnum(PlanTier).optional(),
   extendDays: z.number().int().min(1).max(365).optional(),
+  maxDoctors: z.number().int().min(1).max(50).optional(),
+  dailyTokenCap: z.number().int().min(10).max(5000).optional(),
   paymentGatewayEnabled: z.boolean().optional(),
   whatsappCloudApiEnabled: z.boolean().optional(),
   moduleToggle: z
@@ -150,38 +153,74 @@ function formatZodIssue(err: z.ZodError): string {
   return `${field}${issue.message}`;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await requireSuperAdmin();
-    const clinics = await db.clinic.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        modules: true,
-        doctors: {
-          select: {
-            id: true,
-            name: true,
-            specialty: true,
-            consultationFee: true,
-            doctorState: true,
-            userId: true,
+    const q = (req.nextUrl.searchParams.get('q') || '').trim();
+    const statusParam = (req.nextUrl.searchParams.get('status') || '').trim().toUpperCase();
+    const planParam = (req.nextUrl.searchParams.get('plan') || '').trim().toUpperCase();
+    const pageRaw = Number(req.nextUrl.searchParams.get('page') || '1');
+    const limitRaw = Number(req.nextUrl.searchParams.get('limit') || '50');
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limit = Number.isFinite(limitRaw) && limitRaw >= 1 ? Math.min(200, Math.floor(limitRaw)) : 50;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.ClinicWhereInput = {
+      ...(statusParam === 'ACTIVE' || statusParam === 'SUSPENDED' ? { status: statusParam } : {}),
+      ...(planParam === 'BASIC' || planParam === 'PRO' || planParam === 'ULTRA' ? { plan: planParam } : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { slug: { contains: q, mode: 'insensitive' } },
+              { city: { contains: q, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, clinics] = await Promise.all([
+      db.clinic.count({ where }),
+      db.clinic.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          modules: true,
+          doctors: {
+            select: {
+              id: true,
+              name: true,
+              specialty: true,
+              consultationFee: true,
+              doctorState: true,
+              userId: true,
+            },
           },
-        },
-        users: {
-          orderBy: { createdAt: 'asc' },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isActive: true,
-            userPermissions: true,
+          users: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              isActive: true,
+              userPermissions: true,
+            },
           },
+          _count: { select: { doctors: true, patients: true, queueTokens: true, users: true, invoices: true } },
         },
-        _count: { select: { doctors: true, patients: true, queueTokens: true, users: true, invoices: true } },
-      },
+      }),
+    ]);
+
+    return NextResponse.json({
+      clinics,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     });
-    return NextResponse.json({ clinics });
   } catch (err) {
     return apiError(err);
   }
@@ -564,6 +603,12 @@ export async function PATCH(req: NextRequest) {
         updateData.paymentGatewayEnabled = false;
         updateData.whatsappCloudApiEnabled = false;
       }
+    }
+    if (d.maxDoctors !== undefined) {
+      updateData.maxDoctors = d.maxDoctors;
+    }
+    if (d.dailyTokenCap !== undefined) {
+      updateData.dailyTokenCap = d.dailyTokenCap;
     }
     // Ultra toggles: superadmin only, auto-off on Basic/Pro
     if (d.paymentGatewayEnabled !== undefined) {

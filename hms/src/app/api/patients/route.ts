@@ -8,41 +8,58 @@ import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
 
 const createPatientSchema = z.object({
-  name: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(80),
   phone: z.string().min(6).max(20),
-  gender: z.string().optional(),
+  gender: z.string().trim().max(20).optional(),
   age: z.number().int().min(0).max(130).optional(),
-  bloodGroup: z.string().optional(),
-  allergies: z.string().optional(),
-  preferredLang: z.string().optional(),
+  bloodGroup: z.string().trim().max(10).optional(),
+  allergies: z.string().trim().max(200).optional(),
+  preferredLang: z.string().trim().max(10).optional(),
 });
 
 export async function GET(req: NextRequest) {
   try {
     const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead');
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
+    const pageRaw = Number(req.nextUrl.searchParams.get('page') || '1');
+    const limitRaw = Number(req.nextUrl.searchParams.get('limit') || '50');
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limit = Number.isFinite(limitRaw) && limitRaw >= 1 ? Math.min(100, Math.floor(limitRaw)) : 50;
+    const skip = (page - 1) * limit;
 
-    const patients = await db.patient.findMany({
-      where: {
-        clinicId,
-        ...(q
-          ? {
-              OR: [
-                { name: { contains: q, mode: 'insensitive' } },
-                { phone: { contains: q } },
-                { mrn: { contains: q, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: { updatedAt: 'desc' },
-      take: 25,
-      include: {
-        _count: { select: { queueTokens: true, invoices: true } },
-      },
+    const where = {
+      clinicId,
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' as const } },
+              { phone: { contains: q } },
+              { mrn: { contains: q, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, patients] = await Promise.all([
+      db.patient.count({ where }),
+      db.patient.findMany({
+        where,
+        orderBy: { updatedAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          _count: { select: { queueTokens: true, invoices: true } },
+        },
+      }),
+    ]);
+
+    return NextResponse.json({
+      patients,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     });
-
-    return NextResponse.json({ patients });
   } catch (err) {
     return apiError(err);
   }

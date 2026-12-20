@@ -103,6 +103,8 @@ model Clinic {
   queueTokens     QueueToken[]
   invoices        Invoice[]
   auditLogs       AuditLog[]
+
+  @@index([status, createdAt])
 }
 
 model ClinicModule {
@@ -214,6 +216,7 @@ model Patient {
   @@unique([clinicId, phone])
   @@unique([clinicId, mrn])
   @@index([clinicId, name])
+  @@index([clinicId, updatedAt])
 }
 
 model QueueToken {
@@ -241,6 +244,8 @@ model QueueToken {
   @@unique([clinicId, doctorId, dateKey, shift, tokenNumber])
   @@index([clinicId, dateKey, status])
   @@index([clinicId, doctorId, dateKey, shift])
+  @@index([clinicId, dateKey, shift, tokenNumber])
+  @@index([clinicId, patientId])
   @@index([clinicId, createdAt])
 }
 
@@ -267,6 +272,7 @@ model Invoice {
 
   @@unique([clinicId, invoiceNo])
   @@index([clinicId, status])
+  @@index([clinicId, patientId])
   @@index([clinicId, paidAt])
   @@index([clinicId, paymentRef])
   @@index([clinicId, createdAt])
@@ -307,6 +313,7 @@ model PaymentIntent {
   createdAt      DateTime            @default(now())
 
   @@index([clinicId, status])
+  @@index([clinicId, createdAt])
   @@index([providerRef])
   @@index([status, expiresAt])
 }

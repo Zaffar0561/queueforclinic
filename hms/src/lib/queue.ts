@@ -15,12 +15,13 @@ export class QueueError extends Error {
  * Generates the next collision-safe MRN for a clinic under the caller's transaction lock.
  */
 export async function nextClinicMrn(tx: Prisma.TransactionClient, clinicId: string): Promise<string> {
-  const last = await tx.patient.findFirst({
-    where: { clinicId, mrn: { startsWith: 'MRN-' } },
-    orderBy: { mrn: 'desc' },
-    select: { mrn: true },
-  });
-  const lastNum = last ? parseInt(last.mrn.replace(/^MRN-/, ''), 10) : 0;
+  const rows = await tx.$queryRaw<Array<{ lastMrnNum: bigint | number | null }>>`
+    SELECT MAX(substring(mrn from 5)::bigint) AS "lastMrnNum"
+    FROM "Patient"
+    WHERE "clinicId" = ${clinicId} AND mrn ~ '^MRN-[0-9]+$'
+  `;
+  const rawLast = rows[0]?.lastMrnNum;
+  const lastNum = rawLast != null ? Number(rawLast) : 0;
   const nextNum = Number.isFinite(lastNum) && lastNum > 0 ? lastNum + 1 : 1;
   return `MRN-${String(nextNum).padStart(5, '0')}`;
 }
@@ -183,14 +184,14 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     }
   }
 
-  // Single SQL query for todayCount, lastTokenNum, and lastMrn (replaces 3 sequential queries)
+  // Single SQL query for todayCount, lastTokenNum, and numerically-max MRN (safe past MRN-99999)
   const [counters] = await tx.$queryRaw<
-    Array<{ todayCount: number; lastTokenNum: number; lastMrn: string | null }>
+    Array<{ todayCount: number; lastTokenNum: number; lastMrnNum: bigint | number | null }>
   >`
     SELECT
       (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey} AND status <> 'CANCELLED') AS "todayCount",
       (SELECT COALESCE(MAX("tokenNumber"), 0)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "doctorId" = ${doctorId} AND "dateKey" = ${dateKey} AND shift = ${shift}) AS "lastTokenNum",
-      (SELECT mrn FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn LIKE 'MRN-%' ORDER BY mrn DESC LIMIT 1) AS "lastMrn"
+      (SELECT MAX(substring(mrn from 5)::bigint) FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn ~ '^MRN-[0-9]+$') AS "lastMrnNum"
   `;
 
   if ((counters?.todayCount ?? 0) >= clinic.dailyTokenCap) {
@@ -199,7 +200,8 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
 
   let patient = clinic.patients[0] ?? null;
   if (!patient) {
-    const lastNum = counters?.lastMrn ? parseInt(counters.lastMrn.replace(/^MRN-/, ''), 10) : 0;
+    const rawLast = counters?.lastMrnNum;
+    const lastNum = rawLast != null ? Number(rawLast) : 0;
     const nextNum = Number.isFinite(lastNum) && lastNum > 0 ? lastNum + 1 : 1;
     const mrn = `MRN-${String(nextNum).padStart(5, '0')}`;
     patient = await tx.patient.create({
@@ -289,7 +291,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
         discount: safeDiscount,
         total,
         status: paymentStatus,
-        paymentMethod: paymentStatus === 'PAID' ? paymentMethod : null,
+        paymentMethod: paymentStatus === 'PAID' || cleanRef ? paymentMethod : null,
         paymentRef: cleanRef,
         source,
         paidAt: paymentStatus === 'PAID' ? new Date() : null,

@@ -99,7 +99,7 @@ export default function ReceptionDeskPage() {
   });
   const markWaSent = (id: string) => setWaSent((prev) => {
     const next = { ...prev, [id]: true };
-    try { localStorage.setItem('qfc-wa-sent', JSON.stringify(next)); } catch {}
+    try { localStorage.setItem('qfc-wa-sent', JSON.stringify(next)); } catch { }
     return next;
   });
   const [showMoreFields, setShowMoreFields] = useState(false);
@@ -149,12 +149,14 @@ export default function ReceptionDeskPage() {
   const serving = docTokens.find((t) => t.status === 'SERVING');
   const waiting = docTokens.filter((t) => t.status === 'WAITING');
   const onHold = docTokens.filter((t) => t.status === 'SKIPPED');
+  const doneTokens = docTokens.filter((t) => t.status === 'DONE');
+  const totalToday = waiting.length + onHold.length + doneTokens.length + (serving ? 1 : 0);
   const visibleTokens =
     queueFilter === 'ACTIVE'
       ? docTokens.filter((t) => t.status === 'SERVING' || t.status === 'WAITING' || t.status === 'SKIPPED')
       : queueFilter === 'ON_HOLD'
-      ? onHold
-      : docTokens.filter((t) => t.status === 'DONE').slice(-20).reverse();
+        ? onHold
+        : doneTokens.slice(-20).reverse();
 
   const bookingQueue = useBookingQueue({
     onSuccess: (res, job) => {
@@ -399,18 +401,6 @@ export default function ReceptionDeskPage() {
             </Button>
           </Card>
         )}
-        {isLoading && !data && (
-          <div className="space-y-4" role="status" aria-label="Loading live OPD queue">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Skeleton className="h-24 rounded-[14px]" />
-              <Skeleton className="h-24 rounded-[14px]" />
-              <Skeleton className="h-24 rounded-[14px]" />
-            </div>
-            <Card surface="white">
-              <TableRowsSkeleton rows={5} cols={4} />
-            </Card>
-          </div>
-        )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[13px] text-[#757575] tabular-nums">
@@ -428,10 +418,10 @@ export default function ReceptionDeskPage() {
                 href={`/book/${data.clinic.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium text-[#111111] hover:bg-[#f6f5f4]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-[var(--color-pure-white)] px-3.5 text-[13px] font-medium text-[var(--color-charcoal)] hover:bg-[var(--color-paper-warmth)]"
               >
                 Online Booking
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             )}
             {canUpdateTimings && (
@@ -449,9 +439,8 @@ export default function ReceptionDeskPage() {
               <button
                 key={s}
                 onClick={() => setShift(s)}
-                className={`rounded-[7px] px-3 py-1 text-[13px] font-medium transition ${
-                  shift === s ? 'bg-[#0075de] text-white' : 'text-[#615d59] hover:text-[#111111]'
-                }`}
+                className={`min-h-[44px] rounded-[7px] px-3.5 py-2 text-[13px] font-medium transition-colors ${shift === s ? 'bg-[var(--color-notion-blue)] text-white' : 'text-[var(--color-graphite)] hover:text-[var(--color-charcoal)]'
+                  }`}
               >
                 {s}
               </button>
@@ -474,7 +463,9 @@ export default function ReceptionDeskPage() {
 
         </div>
 
-        {activeDoc && canManageActiveDoc && (
+        {isLoading && !data ? (
+          <Skeleton className="h-[112px] w-full rounded-[14px]" />
+        ) : activeDoc && canManageActiveDoc ? (
           <DoctorStatusControl
             doctorId={activeDoc.id}
             doctorState={activeDoc.doctorState}
@@ -482,7 +473,7 @@ export default function ReceptionDeskPage() {
             pending={actionMutation.isPending}
             onUpdate={(p) => actionMutation.mutate({ action: 'DOCTOR_STATE', ...p })}
           />
-        )}
+        ) : null}
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
@@ -495,17 +486,20 @@ export default function ReceptionDeskPage() {
                 Fee: ₹{activeDoc?.consultationFee ?? 500}
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-start gap-3">
               <VoicePatientFill
-                onParsed={({ name, phone }) => {
+                onParsed={({ name, phone, age: spokenAge, gender: spokenGender }) => {
                   if (name) setPatientName(name);
                   if (phone) setPatientPhone(phone);
+                  if (spokenAge !== undefined) setAge(String(spokenAge));
+                  if (spokenGender) setGender(spokenGender);
+                  if (spokenAge !== undefined || spokenGender) setShowMoreFields(true);
                 }}
               />
               <button
                 type="button"
                 onClick={() => setShowMoreFields((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0075de]"
+                className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium text-[var(--color-notion-blue)]"
               >
                 {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
@@ -518,98 +512,120 @@ export default function ReceptionDeskPage() {
               <div className="sm:col-span-3">
                 <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
               </div>
-              <div className="sm:col-span-3">
-                <Input
-                  placeholder="Patient Name *"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  required
+              <div className="flex items-start gap-3">
+                <VoicePatientFill
+                  onParsed={({ name, phone }) => {
+                    if (name) setPatientName(name);
+                    if (phone) setPatientPhone(phone);
+                  }}
                 />
-              </div>
-              <div className="sm:col-span-3 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
-                {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
-                  <button
-                    key={pm}
-                    type="button"
-                    onClick={() => {
-                      setPaymentMethod(pm);
-                      setPaymentStatus('PAID');
-                    }}
-                    className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${
-                      paymentMethod === pm && paymentStatus === 'PAID'
-                        ? 'bg-white text-[#111111] shadow-sm'
-                        : 'text-[#615d59]'
-                    }`}
-                  >
-                    {pm}
-                  </button>
-                ))}
-              </div>
-              <div className="sm:col-span-3">
-                <Button type="submit" className="w-full">
-                  {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowMoreFields((v) => !v)}
+                  className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium text-[var(--color-notion-blue)]"
+                >
+                  {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
+                </button>
               </div>
             </div>
 
-            {showMoreFields && (
-              <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
-                <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
-                <select
-                  className="h-10 rounded-[8px] border border-black/[0.12] bg-white px-2 text-[13px]"
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                >
-                  <option value="">Gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-                <Input placeholder="Blood Group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
-                <Input placeholder="Allergies" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
-                <Input placeholder="Visit Note" value={notes} onChange={(e) => setNotes(e.target.value)} />
-              </div>
-            )}
-
-            {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
-
-            {bookingQueue.jobs.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
-                {bookingQueue.pendingCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0075de]/10 px-2.5 py-1 font-medium text-[#0075de]">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
-                  </span>
-                )}
-                {bookingQueue.jobs
-                  .filter((j) => j.status === 'failed')
-                  .map((j) => (
-                    <span
-                      key={j.id}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+            <form className="space-y-3" onSubmit={handleEnqueueBooking}>
+              <div className="grid gap-2.5 sm:grid-cols-12 items-start">
+                <div className="sm:col-span-3">
+                  <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
+                </div>
+                <div className="sm:col-span-3">
+                  <Input
+                    placeholder="Patient Name *"
+                    value={patientName}
+                    onChange={(e) => setPatientName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-3 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
+                  {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
+                    <button
+                      key={pm}
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod(pm);
+                        setPaymentStatus('PAID');
+                      }}
+                      className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${paymentMethod === pm && paymentStatus === 'PAID'
+                        ? 'bg-white text-[#111111] shadow-sm'
+                        : 'text-[#615d59]'
+                        }`}
                     >
-                      {j.payload.patientName}: {j.error}
-                      <button
-                        type="button"
-                        onClick={() => bookingQueue.retry(j.id)}
-                        className="underline hover:text-red-900"
-                      >
-                        Retry
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Dismiss failed booking"
-                        onClick={() => bookingQueue.dismiss(j.id)}
-                        className="text-red-500 hover:text-red-800"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
+                      {pm}
+                    </button>
                   ))}
+                </div>
+                <div className="sm:col-span-3">
+                  <Button type="submit" className="w-full">
+                    {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+                  </Button>
+                </div>
               </div>
-            )}
-          </form>
-        </Card>
+
+              {showMoreFields && (
+                <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
+                  <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
+                  <select
+                    className="h-10 rounded-[8px] border border-black/[0.12] bg-white px-2 text-[13px]"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                  >
+                    <option value="">Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <Input placeholder="Blood Group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
+                  <Input placeholder="Allergies" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
+                  <Input placeholder="Visit Note" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                </div>
+              )}
+
+              {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
+
+              {bookingQueue.jobs.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
+                  {bookingQueue.pendingCount > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0075de]/10 px-2.5 py-1 font-medium text-[#0075de]">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
+                    </span>
+                  )}
+                  {bookingQueue.jobs
+                    .filter((j) => j.status === 'failed')
+                    .map((j) => (
+                      <span
+                        key={j.id}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+                      >
+                        {j.payload.patientName}: {j.error}
+                        <button
+                          type="button"
+                          onClick={() => bookingQueue.retry(j.id)}
+                          className="underline hover:text-red-900"
+                        >
+                          Retry
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Dismiss failed booking"
+                          onClick={() => bookingQueue.dismiss(j.id)}
+                          className="text-red-500 hover:text-red-800"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                </div>
+              )}
+            </form>
+          </Card>
         )}
 
         {lastIssued && (
@@ -738,43 +754,42 @@ export default function ReceptionDeskPage() {
                 {queueFilter === 'ACTIVE'
                   ? `Waiting (${waiting.length} waiting${onHold.length ? ` · ${onHold.length} on hold` : ''})`
                   : queueFilter === 'ON_HOLD'
-                  ? `On Hold (${onHold.length})`
-                  : 'Completed Today'}
+                    ? `On Hold (${onHold.length})`
+                    : 'Completed Today'}
               </h2>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] font-medium text-[#615d59] tabular-nums">
-                  Total: {waiting.length + onHold.length + (serving ? 1 : 0)}
+                <span className="text-[12px] font-medium text-[var(--color-graphite)] tabular-nums">
+                  Total: {totalToday}
                 </span>
-                <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f6f5f4] p-0.5 text-[12px]">
-                <button
-                  onClick={() => setQueueFilter('ACTIVE')}
-                  className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'ACTIVE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
-                  }`}
-                >
-                  Active ({waiting.length + (serving ? 1 : 0)})
-                </button>
-                <button
-                  onClick={() => setQueueFilter('ON_HOLD')}
-                  className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'ON_HOLD' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
-                  }`}
-                >
-                  On Hold ({onHold.length})
-                </button>
-                <button
-                  onClick={() => setQueueFilter('DONE')}
-                  className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'DONE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
-                  }`}
-                >
-                  Done ({(data?.tokens ?? []).filter((t) => t.status === 'DONE').length})
-                </button>
-              </div>
+                <div className="flex rounded-[8px] border border-black/[0.08] bg-[var(--color-paper-warmth)] p-0.5 text-[12px]">
+                  <button
+                    onClick={() => setQueueFilter('ACTIVE')}
+                    className={`rounded-[6px] px-2.5 py-1.5 font-medium ${queueFilter === 'ACTIVE' ? 'bg-[var(--color-pure-white)] text-[var(--color-charcoal)] shadow-sm' : 'text-[var(--color-graphite)]'
+                      }`}
+                  >
+                    Active ({waiting.length + (serving ? 1 : 0)})
+                  </button>
+                  <button
+                    onClick={() => setQueueFilter('ON_HOLD')}
+                    className={`rounded-[6px] px-2.5 py-1.5 font-medium ${queueFilter === 'ON_HOLD' ? 'bg-[var(--color-pure-white)] text-[var(--color-charcoal)] shadow-sm' : 'text-[var(--color-graphite)]'
+                      }`}
+                  >
+                    On Hold ({onHold.length})
+                  </button>
+                  <button
+                    onClick={() => setQueueFilter('DONE')}
+                    className={`rounded-[6px] px-2.5 py-1.5 font-medium ${queueFilter === 'DONE' ? 'bg-[var(--color-pure-white)] text-[var(--color-charcoal)] shadow-sm' : 'text-[var(--color-graphite)]'
+                      }`}
+                  >
+                    Done ({doneTokens.length})
+                  </button>
+                </div>
               </div>
             </div>
 
-            {visibleTokens.length === 0 && (queueFilter !== 'ACTIVE' || activePendingJobs.length === 0) ? (
+            {isLoading && !data ? (
+              <TableRowsSkeleton rows={4} cols={4} />
+            ) : visibleTokens.length === 0 && (queueFilter !== 'ACTIVE' || activePendingJobs.length === 0) ? (
               <EmptyState
                 icon={Users}
                 illustration="reception"
@@ -782,15 +797,15 @@ export default function ReceptionDeskPage() {
                   queueFilter === 'ACTIVE'
                     ? 'Queue is clear'
                     : queueFilter === 'ON_HOLD'
-                    ? 'No patients on hold'
-                    : 'No completed tokens yet'
+                      ? 'No patients on hold'
+                      : 'No completed tokens yet'
                 }
                 description={
                   queueFilter === 'ON_HOLD'
                     ? 'Patients who have not arrived yet will appear here so you can call them once they arrive.'
                     : canCreateQueue
-                    ? 'Enter phone and name above to issue a walk-in token in 1 click.'
-                    : 'Waiting tokens issued by reception or online booking will appear here.'
+                      ? 'Enter phone and name above to issue a walk-in token in 1 click.'
+                      : 'Waiting tokens issued by reception or online booking will appear here.'
                 }
               />
             ) : (
@@ -830,10 +845,10 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                               t.status === 'SERVING'
                                 ? 'blue'
                                 : t.status === 'DONE'
-                                ? 'success'
-                                : t.status === 'SKIPPED'
-                                ? 'marigold'
-                                : 'neutral'
+                                  ? 'success'
+                                  : t.status === 'SKIPPED'
+                                    ? 'marigold'
+                                    : 'neutral'
                             }
                           >
                             {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}

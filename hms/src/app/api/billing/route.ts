@@ -30,10 +30,22 @@ const settleInvoiceSchema = z.object({
   paymentMethod: z.nativeEnum(PaymentMethod),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const { clinicId } = await requireTenantSession('OPD_BILLING', 'canRead');
-    const [clinic, invoices] = await Promise.all([
+    const patientId = (req.nextUrl.searchParams.get('patientId') || '').trim();
+    const pageRaw = Number(req.nextUrl.searchParams.get('page') || '1');
+    const limitRaw = Number(req.nextUrl.searchParams.get('limit') || '50');
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limit = Number.isFinite(limitRaw) && limitRaw >= 1 ? Math.min(100, Math.floor(limitRaw)) : 50;
+    const skip = (page - 1) * limit;
+
+    const where = {
+      clinicId,
+      ...(patientId ? { patientId } : {}),
+    };
+
+    const [clinic, total, totalsAgg, paidAgg, invoices] = await Promise.all([
       db.clinic.findUniqueOrThrow({
         where: { id: clinicId },
         select: {
@@ -47,10 +59,14 @@ export async function GET() {
           countryCode: true,
         },
       }),
+      db.invoice.count({ where }),
+      db.invoice.aggregate({ where, _sum: { total: true } }),
+      db.invoice.aggregate({ where: { ...where, status: 'PAID' }, _sum: { total: true } }),
       db.invoice.findMany({
-        where: { clinicId },
+        where,
         orderBy: { createdAt: 'desc' },
-        take: 25,
+        skip,
+        take: limit,
         include: {
           patient: { select: { id: true, mrn: true, name: true, phone: true } },
           queueToken: {
@@ -65,7 +81,16 @@ export async function GET() {
       }),
     ]);
 
-    return NextResponse.json({ clinic, invoices });
+    return NextResponse.json({
+      clinic,
+      invoices,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      totalRevenue: totalsAgg._sum.total ?? 0,
+      paidRevenue: paidAgg._sum.total ?? 0,
+    });
   } catch (err) {
     return apiError(err);
   }

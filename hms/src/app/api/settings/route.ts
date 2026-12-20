@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { ModuleKey } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatOpdHoursFromShifts, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN } from '@/lib/domain';
+import { formatOpdHoursFromShifts, isSafeLogoUrl, isValidUpiId, MAX_LOGO_DATA_URI_LEN } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
@@ -23,7 +23,7 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
       .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
       .optional(),
     brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-    upiId: z.string().optional(),
+    upiId: z.string().trim().max(100).refine(isValidUpiId, 'Enter a valid UPI ID (e.g. clinic@upi)').optional(),
     opdHours: z.string().optional(),
   }),
   z.object({
@@ -163,6 +163,18 @@ export async function PATCH(req: NextRequest) {
       const emailCheck = await verifyEmailDeliverable(d.email);
       if (!emailCheck.valid) {
         return NextResponse.json({ error: emailCheck.reason || 'Invalid email address' }, { status: 400 });
+      }
+      if (d.role === 'DOCTOR') {
+        const [clinicCap, activeDoctorLogins] = await Promise.all([
+          db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { maxDoctors: true } }),
+          db.user.count({ where: { clinicId, role: 'DOCTOR', isActive: true } }),
+        ]);
+        if (activeDoctorLogins >= clinicCap.maxDoctors) {
+          return NextResponse.json(
+            { error: `Plan allows up to ${clinicCap.maxDoctors} active doctor logins` },
+            { status: 403 }
+          );
+        }
       }
       const pwHash = await bcrypt.hash(d.password, 10);
       const [staff, clinic] = await Promise.all([

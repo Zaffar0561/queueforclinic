@@ -138,6 +138,8 @@ export default function SuperAdminPage() {
   const [slugEdited, setSlugEdited] = useState(false);
   const [customFeeMode, setCustomFeeMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [clinicQuery, setClinicQuery] = useState('');
+  const [clinicPage, setClinicPage] = useState(1);
   const [formError, setFormError] = useState('');
   const [resetTarget, setResetTarget] = useState<{ id: string; name: string; email: string } | null>(null);
   const [resetPass, setResetPass] = useState('');
@@ -198,10 +200,17 @@ export default function SuperAdminPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const { data, isLoading, error } = useQuery<{ clinics: ClinicRow[] }>({
-    queryKey: ['superadmin-clinics'],
+  const { data, isLoading, error } = useQuery<{
+    clinics: ClinicRow[];
+    total?: number;
+    page?: number;
+    totalPages?: number;
+  }>({
+    queryKey: ['superadmin-clinics', clinicQuery, clinicPage],
     queryFn: async () => {
-      const res = await fetch('/api/superadmin/clinics');
+      const res = await fetch(
+        `/api/superadmin/clinics?q=${encodeURIComponent(clinicQuery)}&page=${clinicPage}&limit=50`
+      );
       if (!res.ok) throw new Error('Super Admin access required');
       return res.json();
     },
@@ -268,7 +277,10 @@ export default function SuperAdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not update hospital');
+      }
       return res.json();
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }),
@@ -302,12 +314,28 @@ export default function SuperAdminPage() {
             <p className="text-[14px] text-[#707070]">
               Super Admin Control Plane · Hospitals, Branding, Staff Credentials & Permissions
             </p>
-            <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Hospitals</h1>
+            <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[var(--color-charcoal)]">
+              Hospitals{' '}
+              <span className="text-[16px] font-medium text-[var(--color-graphite)] tabular-nums">
+                ({data?.total ?? (data?.clinics ?? []).length})
+              </span>
+            </h1>
           </div>
-          <Link href="/superadmin/new" className={buttonVariants()}>
-            <AnimatedIcon icon={Plus} className="h-4 w-4" />
-            Add Hospital & Staff
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input
+              value={clinicQuery}
+              onChange={(e) => {
+                setClinicQuery(e.target.value);
+                setClinicPage(1);
+              }}
+              placeholder="Search hospital, slug, city…"
+              className="w-60"
+            />
+            <Link href="/superadmin/new" className={buttonVariants()}>
+              <AnimatedIcon icon={Plus} className="h-4 w-4" />
+              Add Hospital & Staff
+            </Link>
+          </div>
         </div>
 
         <Card surface="white">
@@ -374,6 +402,21 @@ export default function SuperAdminPage() {
                 })}
               </TableBody>
             </Table>
+          )}
+          {(data?.totalPages ?? 1) > 1 && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3 text-[13px] text-[var(--color-graphite)]">
+              <span className="tabular-nums">
+                Page {data?.page ?? clinicPage} of {data?.totalPages ?? 1} · {data?.total ?? 0} hospitals
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="subtle" disabled={clinicPage <= 1} onClick={() => setClinicPage((p) => Math.max(1, p - 1))}>
+                  Previous
+                </Button>
+                <Button size="sm" variant="subtle" disabled={clinicPage >= (data?.totalPages ?? 1)} onClick={() => setClinicPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
           )}
         </Card>
       </div>

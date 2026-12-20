@@ -24,7 +24,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <SessionProvider>
       <QueryClientProvider client={queryClient}>
         {children}
-        <Toaster richColors position="top-right" closeButton />
+        <Toaster
+          theme="light"
+          richColors
+          position="top-right"
+          closeButton
+          toastOptions={{
+            className: 'border border-black/10 bg-white text-[#111111] shadow-md',
+          }}
+        />
       </QueryClientProvider>
     </SessionProvider>
   );
