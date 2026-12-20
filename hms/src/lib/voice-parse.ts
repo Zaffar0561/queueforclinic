@@ -3,6 +3,8 @@ import { sanitizeDigits } from '@/lib/domain';
 export interface ParsedVoicePatient {
   name?: string;
   phone?: string;
+  age?: number;
+  gender?: 'Male' | 'Female' | 'Other';
 }
 
 const WORD_TO_DIGIT: Record<string, string> = {
@@ -45,21 +47,50 @@ const FILLER_WORDS = new Set([
   'patient',
   'phone',
   'number',
+  'no',
   'mobile',
   'mob',
   'contact',
   'call',
   'naam',
   'hai',
+  'is',
+  'for',
+  'his',
+  'her',
+  'my',
+  'the',
+  'a',
+  'an',
+  'book',
+  'token',
+  'add',
+  'register',
+  'please',
+  'ji',
+  'sir',
+  'madam',
+  'maam',
+  'um',
+  'uh',
   'plus',
+  'country',
+  'code',
+  'years',
+  'year',
+  'old',
+  'yrs',
+  'yr',
+  'age',
+  'saal',
 ]);
 
 /**
- * Parses a receptionist voice transcript such as:
+ * Deterministic parser for receptionist voice transcripts such as:
  * - "Rahul Sharma 9876543210"
- * - "Rahul Sharma nine eight seven six five four three two one zero"
- * - "Patient Anita double nine eight zero one two three four five six"
- * into clean { name, phone } fields.
+ * - "Rahul Sharma, 98765-43210"
+ * - "Patient name is Anita double nine eight zero one two three four five six"
+ * - "Meera Nair, 42 years female, 98450 12345"
  */
 export function parseVoicePatientTranscript(raw: string): ParsedVoicePatient {
   const cleaned = String(raw || '')
@@ -72,10 +103,41 @@ export function parseVoicePatientTranscript(raw: string): ParsedVoicePatient {
   const tokens = cleaned.split(' ');
   const digitChars: string[] = [];
   const nameTokens: string[] = [];
+  let age: number | undefined;
+  let gender: 'Male' | 'Female' | 'Other' | undefined;
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     const lower = token.toLowerCase();
+
+    if (lower === 'male' || lower === 'man' || lower === 'gentleman') {
+      gender = 'Male';
+      continue;
+    }
+    if (lower === 'female' || lower === 'woman' || lower === 'lady') {
+      gender = 'Female';
+      continue;
+    }
+
+    // Age pattern: "42 years" / "age 42" / "42 yr" / "42 saal"
+    const nextLower = tokens[i + 1]?.toLowerCase() ?? '';
+    const prevLower = tokens[i - 1]?.toLowerCase() ?? '';
+    if (/^\d{1,3}$/.test(token)) {
+      const n = Number(token);
+      if (
+        n >= 0 &&
+        n <= 120 &&
+        (prevLower === 'age' ||
+          nextLower === 'year' ||
+          nextLower === 'years' ||
+          nextLower === 'yr' ||
+          nextLower === 'yrs' ||
+          nextLower === 'saal')
+      ) {
+        age = n;
+        continue;
+      }
+    }
 
     // Direct numeric chunk (e.g., "98765", "43210", "+919876543210")
     const numeric = token.replace(/[^\d]/g, '');
@@ -88,16 +150,15 @@ export function parseVoicePatientTranscript(raw: string): ParsedVoicePatient {
     const mult = MULTIPLIERS[lower];
     if (mult && i + 1 < tokens.length) {
       const next = tokens[i + 1];
-      const nextLower = next.toLowerCase();
-      const mapped = WORD_TO_DIGIT[nextLower] ?? (/^\d$/.test(next) ? next : undefined);
-      if (mapped !== undefined) {
-        digitChars.push(mapped.repeat(mult));
+      const nextDigit = WORD_TO_DIGIT[next.toLowerCase()] ?? (/^\d$/.test(next) ? next : undefined);
+      if (nextDigit !== undefined) {
+        digitChars.push(nextDigit.repeat(mult));
         i += 1;
         continue;
       }
     }
 
-    // Spoken single digit word (only treat "o" / "to" / "do" as digit when already reading digits or near digits)
+    // Spoken single digit word
     const mappedDigit = WORD_TO_DIGIT[lower];
     const isAmbiguousWord = lower === 'o' || lower === 'to' || lower === 'do';
     if (mappedDigit !== undefined && (!isAmbiguousWord || digitChars.join('').length > 0)) {
@@ -113,10 +174,14 @@ export function parseVoicePatientTranscript(raw: string): ParsedVoicePatient {
   }
 
   const combinedDigits = digitChars.join('');
-  // Strip +91 / leading 0 if more than 10 digits spoken
   const normalizedPhone = combinedDigits.length >= 10 ? sanitizeDigits(combinedDigits, 10) : '';
   const phone = normalizedPhone.length === 10 ? normalizedPhone : undefined;
 
   const name = nameTokens.join(' ').trim() || undefined;
-  return { name, phone };
+  return {
+    ...(name ? { name } : {}),
+    ...(phone ? { phone } : {}),
+    ...(age !== undefined ? { age } : {}),
+    ...(gender ? { gender } : {}),
+  };
 }

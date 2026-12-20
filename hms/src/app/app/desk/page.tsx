@@ -477,46 +477,23 @@ export default function ReceptionDeskPage() {
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
-        <Card surface="white" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[#0075de]" />
-              <span className="text-[14px] font-semibold">New patient</span>
-              <span className="text-[12px] text-[#707070]">
-                Fee: ₹{activeDoc?.consultationFee ?? 500}
-              </span>
-            </div>
-            <div className="flex items-start gap-3">
-              <VoicePatientFill
-                onParsed={({ name, phone, age: spokenAge, gender: spokenGender }) => {
-                  if (name) setPatientName(name);
-                  if (phone) setPatientPhone(phone);
-                  if (spokenAge !== undefined) setAge(String(spokenAge));
-                  if (spokenGender) setGender(spokenGender);
-                  if (spokenAge !== undefined || spokenGender) setShowMoreFields(true);
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowMoreFields((v) => !v)}
-                className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium text-[var(--color-notion-blue)]"
-              >
-                {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
-              </button>
-            </div>
-          </div>
-
-          <form className="space-y-3" onSubmit={handleEnqueueBooking}>
-            <div className="grid gap-2.5 sm:grid-cols-12 items-start">
-              <div className="sm:col-span-3">
-                <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
+          <Card surface="white" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-[#0075de]" />
+                <span className="text-[14px] font-semibold">New patient</span>
+                <span className="text-[12px] text-[#707070]">
+                  Fee: ₹{activeDoc?.consultationFee ?? 500}
+                </span>
               </div>
               <div className="flex items-start gap-3">
                 <VoicePatientFill
-                  onParsed={({ name, phone }) => {
+                  onParsed={({ name, phone, age: spokenAge, gender: spokenGender }) => {
                     if (name) setPatientName(name);
                     if (phone) setPatientPhone(phone);
+                    if (spokenAge !== undefined) setAge(String(spokenAge));
+                    if (spokenGender) setGender(spokenGender);
+                    if (spokenAge !== undefined || spokenGender) setShowMoreFields(true);
                   }}
                 />
                 <button
@@ -535,96 +512,119 @@ export default function ReceptionDeskPage() {
                 <div className="sm:col-span-3">
                   <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
                 </div>
-                <div className="sm:col-span-3">
-                  <Input
-                    placeholder="Patient Name *"
-                    value={patientName}
-                    onChange={(e) => setPatientName(e.target.value)}
-                    required
+                <div className="flex items-start gap-3">
+                  <VoicePatientFill
+                    onParsed={({ name, phone }) => {
+                      if (name) setPatientName(name);
+                      if (phone) setPatientPhone(phone);
+                    }}
                   />
-                </div>
-                <div className="sm:col-span-3 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
-                  {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
-                    <button
-                      key={pm}
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod(pm);
-                        setPaymentStatus('PAID');
-                      }}
-                      className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${paymentMethod === pm && paymentStatus === 'PAID'
-                        ? 'bg-white text-[#111111] shadow-sm'
-                        : 'text-[#615d59]'
-                        }`}
-                    >
-                      {pm}
-                    </button>
-                  ))}
-                </div>
-                <div className="sm:col-span-3">
-                  <Button type="submit" className="w-full">
-                    {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreFields((v) => !v)}
+                    className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium text-[var(--color-notion-blue)]"
+                  >
+                    {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                    {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
+                  </button>
                 </div>
               </div>
 
-              {showMoreFields && (
-                <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
-                  <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
-                  <select
-                    className="h-10 rounded-[8px] border border-black/[0.12] bg-white px-2 text-[13px]"
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value)}
-                  >
-                    <option value="">Gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                  <Input placeholder="Blood Group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
-                  <Input placeholder="Allergies" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
-                  <Input placeholder="Visit Note" value={notes} onChange={(e) => setNotes(e.target.value)} />
-                </div>
-              )}
-
-              {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
-
-              {bookingQueue.jobs.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
-                  {bookingQueue.pendingCount > 0 && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0075de]/10 px-2.5 py-1 font-medium text-[#0075de]">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
-                    </span>
-                  )}
-                  {bookingQueue.jobs
-                    .filter((j) => j.status === 'failed')
-                    .map((j) => (
-                      <span
-                        key={j.id}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+              <form className="space-y-3" onSubmit={handleEnqueueBooking}>
+                <div className="grid gap-2.5 sm:grid-cols-12 items-start">
+                  <div className="sm:col-span-3">
+                    <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <Input
+                      placeholder="Patient Name *"
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-3 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
+                    {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
+                      <button
+                        key={pm}
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod(pm);
+                          setPaymentStatus('PAID');
+                        }}
+                        className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${paymentMethod === pm && paymentStatus === 'PAID'
+                          ? 'bg-white text-[#111111] shadow-sm'
+                          : 'text-[#615d59]'
+                          }`}
                       >
-                        {j.payload.patientName}: {j.error}
-                        <button
-                          type="button"
-                          onClick={() => bookingQueue.retry(j.id)}
-                          className="underline hover:text-red-900"
-                        >
-                          Retry
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Dismiss failed booking"
-                          onClick={() => bookingQueue.dismiss(j.id)}
-                          className="text-red-500 hover:text-red-800"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
+                        {pm}
+                      </button>
                     ))}
+                  </div>
+                  <div className="sm:col-span-3">
+                    <Button type="submit" className="w-full">
+                      {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+                    </Button>
+                  </div>
                 </div>
-              )}
-            </form>
+
+                {showMoreFields && (
+                  <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
+                    <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
+                    <select
+                      className="h-10 rounded-[8px] border border-black/[0.12] bg-white px-2 text-[13px]"
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                    >
+                      <option value="">Gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </select>
+                    <Input placeholder="Blood Group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
+                    <Input placeholder="Allergies" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
+                    <Input placeholder="Visit Note" value={notes} onChange={(e) => setNotes(e.target.value)} />
+                  </div>
+                )}
+
+                {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
+
+                {bookingQueue.jobs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
+                    {bookingQueue.pendingCount > 0 && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0075de]/10 px-2.5 py-1 font-medium text-[#0075de]">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
+                      </span>
+                    )}
+                    {bookingQueue.jobs
+                      .filter((j) => j.status === 'failed')
+                      .map((j) => (
+                        <span
+                          key={j.id}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+                        >
+                          {j.payload.patientName}: {j.error}
+                          <button
+                            type="button"
+                            onClick={() => bookingQueue.retry(j.id)}
+                            className="underline hover:text-red-900"
+                          >
+                            Retry
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Dismiss failed booking"
+                            onClick={() => bookingQueue.dismiss(j.id)}
+                            className="text-red-500 hover:text-red-800"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                  </div>
+                )}
+              </form>
           </Card>
         )}
 

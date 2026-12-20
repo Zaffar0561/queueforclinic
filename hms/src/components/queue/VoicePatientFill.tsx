@@ -72,6 +72,7 @@ export function VoicePatientFill({ onParsed }: VoicePatientFillProps) {
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [lang, setLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
   const [liveText, setLiveText] = useState<string>('');
+  const [lastHeard, setLastHeard] = useState<string>('');
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [serverVoiceConfigured, setServerVoiceConfigured] = useState<boolean | null>(null);
@@ -149,11 +150,16 @@ export function VoicePatientFill({ onParsed }: VoicePatientFillProps) {
     const trimmed = transcript.trim();
     if (!trimmed) return;
     const parsed = parsedOverride ?? parseVoicePatientTranscript(trimmed);
+    setLastHeard(trimmed);
     onParsed(parsed);
     const parts: string[] = [];
-    if (parsed.name) parts.push(`Name: ${parsed.name}`);
-    if (parsed.phone) parts.push(`Phone: ${parsed.phone}`);
-    toast.success(parts.length > 0 ? `Filled — ${parts.join(' · ')}` : `Heard: "${trimmed}"`);
+    if (parsed.name) parts.push(parsed.name);
+    if (parsed.phone) parts.push(parsed.phone);
+    if (parsed.age !== undefined) parts.push(`${parsed.age}y`);
+    if (parsed.gender) parts.push(parsed.gender);
+    toast.success(parts.length > 0 ? `Filled: ${parts.join(' · ')}` : `Heard: "${trimmed}"`, {
+      description: `Heard: "${trimmed}"`,
+    });
   };
 
   const startServerRecording = async () => {
@@ -167,7 +173,14 @@ export function VoicePatientFill({ onParsed }: VoicePatientFillProps) {
 
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
     } catch {
       const msg = 'Mic blocked. Allow microphone permission in browser settings.';
       setVoiceState('error');
@@ -433,6 +446,11 @@ export function VoicePatientFill({ onParsed }: VoicePatientFillProps) {
           {serverVoiceConfigured
             ? 'Speak name & 10-digit mobile… tap to finish'
             : liveText || 'Listening… say name and 10-digit number'}
+        </span>
+      )}
+      {voiceState === 'idle' && lastHeard && (
+        <span className="max-w-[300px] truncate text-right text-[11px] text-[var(--color-stone)]" title={lastHeard}>
+          Heard: &ldquo;{lastHeard}&rdquo;
         </span>
       )}
       {voiceState === 'error' && statusMessage && (

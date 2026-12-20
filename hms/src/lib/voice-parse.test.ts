@@ -40,4 +40,15 @@ describe('parseVoicePatientTranscript', () => {
       phone: undefined,
     });
   });
+
+  it('extracts age and gender alongside name and phone', () => {
+    expect(
+      parseVoicePatientTranscript('Meera Nair, 42 years female, 98450-12345')
+    ).toEqual({
+      name: 'Meera Nair',
+      phone: '9845012345',
+      age: 42,
+      gender: 'Female',
+    });
+  });
 });
