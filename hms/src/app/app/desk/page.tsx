@@ -507,31 +507,8 @@ export default function ReceptionDeskPage() {
               </div>
             </div>
 
-            <form className="space-y-3" onSubmit={handleEnqueueBooking}>
+          <form className="space-y-3" onSubmit={handleEnqueueBooking}>
               <div className="grid gap-2.5 sm:grid-cols-12 items-start">
-                <div className="sm:col-span-3">
-                  <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
-                </div>
-                <div className="flex items-start gap-3">
-                  <VoicePatientFill
-                    onParsed={({ name, phone }) => {
-                      if (name) setPatientName(name);
-                      if (phone) setPatientPhone(phone);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowMoreFields((v) => !v)}
-                    className="inline-flex min-h-[44px] items-center gap-1 text-[12px] font-medium text-[var(--color-notion-blue)]"
-                  >
-                    {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
-                  </button>
-                </div>
-              </div>
-
-              <form className="space-y-3" onSubmit={handleEnqueueBooking}>
-                <div className="grid gap-2.5 sm:grid-cols-12 items-start">
                   <div className="sm:col-span-3">
                     <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
                   </div>

@@ -467,9 +467,15 @@ export default function PatientsPage() {
                             patientName: selectedPatient.name,
                           }),
                         });
-                        const d = await res.json();
-                        if (d.status === 'SENT') toast.success('WhatsApp message sent');
-                        else toast.error(d.error || 'WhatsApp send failed');
+                        const d = await res.json().catch(() => ({}));
+                        if (d.status === 'SENT') {
+                          toast.success('WhatsApp message sent');
+                        } else if (d.whatsappUrl) {
+                          window.open(d.whatsappUrl, '_blank', 'noopener,noreferrer');
+                          toast.success('Opened WhatsApp link (manual send)');
+                        } else {
+                          toast.error(d.error || 'WhatsApp send failed');
+                        }
                       } catch {
                         toast.error('Could not send WhatsApp message');
                       }

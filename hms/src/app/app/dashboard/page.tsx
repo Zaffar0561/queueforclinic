@@ -6,6 +6,7 @@ import { ArrowRight } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MODULE_CATALOG } from '@/lib/domain';
@@ -24,7 +25,7 @@ interface DashboardResponse {
 export default function RoleDashboardPage() {
   useQueueStream({ queryKey: ['role-dashboard'] });
 
-  const { data, isLoading } = useQuery<DashboardResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
     queryKey: ['role-dashboard'],
     queryFn: async () => {
       const res = await fetch('/api/dashboard');
@@ -70,6 +71,16 @@ export default function RoleDashboardPage() {
         </div>
 
         {/* Calm KPI Row */}
+        {isError ? (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <p className="text-[14px] text-red-700">
+              {error instanceof Error ? error.message : 'Unable to load workspace metrics.'}
+            </p>
+            <Button size="sm" variant="subtle" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Card>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading
             ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-[12px]" />)

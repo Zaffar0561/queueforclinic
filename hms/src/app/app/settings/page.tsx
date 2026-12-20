@@ -40,7 +40,7 @@ const ROLES = ['DOCTOR', 'RECEPTIONIST'] as const;
 
 export default function SettingsPage() {
   const qc = useQueryClient();
-  const { isClinicAdmin } = usePermissions();
+  const { isClinicAdmin, isRoleAdmin } = usePermissions();
   const [selectedRole, setSelectedRole] = useState<string>('RECEPTIONIST');
   const [docDialog, setDocDialog] = useState(false);
   const [staffDialog, setStaffDialog] = useState(false);
@@ -196,7 +196,7 @@ export default function SettingsPage() {
                             <Switch
                               aria-label={`${mod.label} ${field.replace('can', '')}`}
                               checked={perm[field]}
-                              disabled={!isClinicAdmin || patch.isPending}
+                              disabled={!isRoleAdmin || patch.isPending}
                               onCheckedChange={() => toggle(field)}
                             />
                           </TableCell>
